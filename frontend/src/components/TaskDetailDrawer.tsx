@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import {
   AlertCircle,
   Calendar,
@@ -68,21 +68,27 @@ export function TaskDetailDrawer({
   onDelete,
 }: TaskDetailDrawerProps) {
   const titleId = useId()
+  const onCloseRef = useRef(onClose)
+  const isOpen = Boolean(task)
   const { data: activity = [], isLoading: activityLoading } = useTaskActivity(task?.id ?? null)
 
   useEffect(() => {
-    if (!task) return
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    if (!isOpen) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onCloseRef.current()
     }
     window.addEventListener('keydown', handleKey)
     return () => {
       window.removeEventListener('keydown', handleKey)
       document.body.style.overflow = previousOverflow
     }
-  }, [task, onClose])
+  }, [isOpen])
 
   if (!task) return null
 
