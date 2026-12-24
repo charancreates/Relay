@@ -1,13 +1,13 @@
-import type { ProjectStatus, TaskPriority, TaskStatus, UserRole } from '../types/api'
+import type { ProjectStatus, Task, TaskPriority, TaskStatus, UserRole } from '../types/api'
 
 export const TASK_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
 export const TASK_PRIORITIES: TaskPriority[] = ['low', 'medium', 'high', 'urgent']
 export const PROJECT_STATUSES: ProjectStatus[] = ['active', 'completed', 'archived']
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: 'To Do',
+  todo: 'Todo',
   in_progress: 'In Progress',
-  done: 'Done',
+  done: 'Completed',
 }
 
 export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
@@ -30,7 +30,7 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
 }
 
 export function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/)
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return '?'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
@@ -40,4 +40,72 @@ export function formatDate(dateStr: string | null): string {
   if (!dateStr) return 'No due date'
   const date = new Date(dateStr.includes('T') ? dateStr : `${dateStr}T00:00:00`)
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+export function formatRelativeTime(isoString: string): string {
+  const timestamp = new Date(isoString).getTime()
+  const diffSeconds = Math.round((Date.now() - timestamp) / 1000)
+  if (Math.abs(diffSeconds) < 60) return 'just now'
+  const diffMinutes = Math.round(diffSeconds / 60)
+  if (Math.abs(diffMinutes) < 60) return `${diffMinutes}m ago`
+  const diffHours = Math.round(diffMinutes / 60)
+  if (Math.abs(diffHours) < 24) return `${diffHours}h ago`
+  const diffDays = Math.round(diffHours / 24)
+  if (Math.abs(diffDays) < 30) return `${diffDays}d ago`
+  return formatDate(isoString)
+}
+
+function getTodayIso(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function isTaskOverdue(task: Pick<Task, 'due_date' | 'status'>): boolean {
+  if (!task.due_date || task.status === 'done') return false
+  return task.due_date < getTodayIso()
+}
+
+export function isTaskDueSoon(task: Pick<Task, 'due_date' | 'status'>): boolean {
+  if (!task.due_date || task.status === 'done') return false
+  const today = getTodayIso()
+  if (task.due_date < today) return false
+  const dueMs = new Date(`${task.due_date}T00:00:00`).getTime()
+  const todayMs = new Date(`${today}T00:00:00`).getTime()
+  const diffDays = (dueMs - todayMs) / (1000 * 60 * 60 * 24)
+  return diffDays <= 2
+}
+
+function escapeCsvCell(value: string | null | undefined): string {
+  const raw = value ?? ''
+  // Neutralize CSV formula injection in spreadsheet tools.
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+  return `"${safe.replace(/"/g, '""')}"`
+}
+
+export function exportTasksCsv(tasks: Task[], filename: string): void {
+  const headers = ['ID', 'Title', 'Status', 'Priority', 'Assignee', 'Due Date', 'Description']
+  const rows = tasks.map((task) =>
+    [
+      String(task.id),
+      task.title,
+      TASK_STATUS_LABELS[task.status],
+      TASK_PRIORITY_LABELS[task.priority],
+      task.assignee?.full_name ?? 'Unassigned',
+      task.due_date ?? '',
+      task.description ?? '',
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  )
+  const csv = [headers.join(','), ...rows].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
 }

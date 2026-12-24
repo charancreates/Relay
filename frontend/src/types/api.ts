@@ -2,6 +2,20 @@ export type UserRole = 'admin' | 'manager' | 'employee'
 export type ProjectStatus = 'active' | 'completed' | 'archived'
 export type TaskStatus = 'todo' | 'in_progress' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
+export type TaskSortBy = 'created_at' | 'priority' | 'due_date'
+export type TaskActivityAction =
+  | 'created'
+  | 'updated'
+  | 'status_changed'
+  | 'assigned'
+  | 'unassigned'
+
+export interface PaginatedResponse<T> {
+  items: T[]
+  total: number
+  limit: number
+  offset: number
+}
 
 export interface Organization {
   id: number
@@ -26,6 +40,7 @@ export interface UserSummary {
   full_name: string
   email: string
   role: UserRole
+  is_active: boolean
 }
 
 export interface TeamMember {
@@ -81,6 +96,17 @@ export interface Task {
   updated_at: string
 }
 
+export interface TaskActivity {
+  id: number
+  task_id: number
+  action: TaskActivityAction
+  field_name: string | null
+  old_value: string | null
+  new_value: string | null
+  actor: UserSummary | null
+  created_at: string
+}
+
 export interface TaskCreatePayload {
   title: string
   description?: string | null
@@ -103,10 +129,13 @@ export interface TaskUpdatePayload {
 export interface TaskFilters {
   project_id?: number
   status?: TaskStatus | ''
+  priority?: TaskPriority | ''
   assignee_id?: number | 'unassigned' | ''
   search?: string
-  sort_by?: 'created_at' | 'priority'
+  sort_by?: TaskSortBy
   sort_order?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
 }
 
 export interface Project {
@@ -117,13 +146,9 @@ export interface Project {
   owner_id: number | null
   owner: UserSummary | null
   task_count: number
+  status_counts: Record<TaskStatus, number>
   created_at: string
   updated_at: string
-}
-
-export interface ProjectDetail extends Project {
-  status_counts: Record<TaskStatus, number>
-  tasks: Task[]
 }
 
 export interface ProjectCreatePayload {
@@ -140,16 +165,12 @@ export interface ProjectUpdatePayload {
   owner_id?: number | null
 }
 
-export interface StatusCount {
-  status: TaskStatus
-  count: number
-}
-
 export interface EmployeeTaskCount {
   user_id: number
   full_name: string
   email: string
   role: UserRole
+  is_active: boolean
   total_tasks: number
   todo: number
   in_progress: number
@@ -160,7 +181,8 @@ export interface DashboardSummary {
   total_projects: number
   total_tasks: number
   unassigned_tasks: number
+  overdue_tasks: number
   tasks_by_status: Record<TaskStatus, number>
-  status_breakdown: StatusCount[]
   employee_distribution: EmployeeTaskCount[]
+  recent_projects: Project[]
 }

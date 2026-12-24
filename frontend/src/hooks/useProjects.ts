@@ -1,27 +1,35 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../lib/api'
 import type {
+  PaginatedResponse,
   Project,
   ProjectCreatePayload,
-  ProjectDetail,
   ProjectStatus,
   ProjectUpdatePayload,
 } from '../types/api'
 
-export function useProjects(statusFilter: ProjectStatus | '' = '') {
+export function useProjects(
+  statusFilter: ProjectStatus | '' = '',
+  limit = 50,
+  offset = 0,
+) {
   return useQuery({
-    queryKey: ['projects', { status: statusFilter }],
+    queryKey: ['projects', { status: statusFilter, limit, offset }],
     queryFn: () => {
-      const qs = statusFilter ? `?status=${statusFilter}` : ''
-      return apiRequest<Project[]>(`/projects${qs}`)
+      const params = new URLSearchParams()
+      if (statusFilter) params.set('status', statusFilter)
+      params.set('limit', String(limit))
+      params.set('offset', String(offset))
+      return apiRequest<PaginatedResponse<Project>>(`/projects?${params.toString()}`)
     },
+    placeholderData: keepPreviousData,
   })
 }
 
 export function useProjectDetail(projectId: number) {
   return useQuery({
     queryKey: ['project', projectId],
-    queryFn: () => apiRequest<ProjectDetail>(`/projects/${projectId}`),
+    queryFn: () => apiRequest<Project>(`/projects/${projectId}`),
     enabled: Number.isFinite(projectId) && projectId > 0,
   })
 }

@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Columns3,
+  Download,
   Inbox,
   Loader2,
   Pencil,
@@ -12,11 +15,13 @@ import {
   Trash2,
 } from 'lucide-react'
 import { ProjectStatusBadge } from '../components/Badges'
+import { ConfirmModal } from '../components/ConfirmModal'
 import { KanbanBoard } from '../components/KanbanBoard'
-import { Modal } from '../components/Modal'
 import { ProjectFormModal } from '../components/ProjectFormModal'
+import { TaskDetailDrawer } from '../components/TaskDetailDrawer'
 import { TaskFormModal } from '../components/TaskFormModal'
 import { TaskTable } from '../components/TaskTable'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDeleteProject, useProjectDetail, useUpdateProject } from '../hooks/useProjects'
 import {
   useCreateTask,
@@ -27,36 +32,99 @@ import {
 } from '../hooks/useTasks'
 import { useUsers } from '../hooks/useUsers'
 import { useAuth } from '../lib/auth'
-import { TASK_STATUS_LABELS, TASK_STATUSES } from '../lib/format'
+import {
+  exportTasksCsv,
+  TASK_PRIORITIES,
+  TASK_PRIORITY_LABELS,
+  TASK_STATUS_LABELS,
+  TASK_STATUSES,
+} from '../lib/format'
 import { useToast } from '../lib/toast'
-import type { Task, TaskFilters, TaskStatus } from '../types/api'
+import type { Task, TaskFilters, TaskPriority, TaskStatus } from '../types/api'
 
 type ViewMode = 'table' | 'kanban'
-type SortOption = 'created_desc' | 'created_asc' | 'priority_desc' | 'priority_asc'
+type SortOption =
+  | 'created_desc'
+  | 'created_asc'
+  | 'priority_desc'
+  | 'priority_asc'
+  | 'due_asc'
+  | 'due_desc'
+
+const PAGE_SIZE = 100
 
 const SORT_MAP: Record<SortOption, Pick<TaskFilters, 'sort_by' | 'sort_order'>> = {
   created_desc: { sort_by: 'created_at', sort_order: 'desc' },
   created_asc: { sort_by: 'created_at', sort_order: 'asc' },
   priority_desc: { sort_by: 'priority', sort_order: 'desc' },
   priority_asc: { sort_by: 'priority', sort_order: 'asc' },
+  due_asc: { sort_by: 'due_date', sort_order: 'asc' },
+  due_desc: { sort_by: 'due_date', sort_order: 'desc' },
 }
 
 export function ProjectDetailPage() {
   const { projectId: projectIdParam } = useParams<{ projectId: string }>()
   const projectId = Number(projectIdParam)
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user, isAdmin, isManagerOrAdmin } = useAuth()
   const { showToast } = useToast()
 
-  const [viewMode, setViewMode] = useState<ViewMode>('kanban')
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<TaskStatus | ''>('')
-  const [assigneeFilter, setAssigneeFilter] = useState<number | 'unassigned' | ''>('')
-  const [sortOption, setSortOption] = useState<SortOption>('priority_desc')
+  // Initialize controls from URL query params so refreshes and shared links preserve state.
+  const viewMode = (searchParams.get('view') === 'table' ? 'table' : 'kanban') as ViewMode
+  const statusFilter = (
+    TASK_STATUSES.includes(searchParams.get('status') as TaskStatus)
+      ? (searchParams.get('status') as TaskStatus)
+      : ''
+  )
+  const priorityFilter = (
+    TASK_PRIORITIES.includes(searchParams.get('priority') as TaskPriority)
+      ? (searchParams.get('priority') as TaskPriority)
+      : ''
+  )
+  const rawAssignee = searchParams.get('assignee') ?? ''
+  const assigneeFilter: number | 'unassigned' | '' =
+    rawAssignee === 'unassigned'
+      ? 'unassigned'
+      : rawAssignee && Number.isFinite(Number(rawAssignee)) && Number(rawAssignee) > 0
+        ? Number(rawAssignee)
+        : ''
+  const sortParam = searchParams.get('sort') as SortOption | null
+  const sortOption: SortOption = sortParam && sortParam in SORT_MAP ? sortParam : 'priority_desc'
+  const page = Math.max(0, Number(searchParams.get('page') ?? '0') || 0)
+
+  const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '')
+  const debouncedSearch = useDebouncedValue(searchInput, 250)
+
+  const updateParam = useCallback(
+    (updates: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          for (const [k, v] of Object.entries(updates)) {
+            if (v === null || v === '') next.delete(k)
+            else next.set(k, v)
+          }
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+
+  useEffect(() => {
+    const trimmed = debouncedSearch.trim()
+    const current = searchParams.get('q') ?? ''
+    if (trimmed !== current) {
+      updateParam({ q: trimmed || null, page: null })
+    }
+  }, [debouncedSearch, searchParams, updateParam])
 
   const [editProjectOpen, setEditProjectOpen] = useState(false)
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false)
 
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [defaultTaskStatus, setDefaultTaskStatus] = useState<TaskStatus>('todo')
@@ -66,11 +134,14 @@ export function ProjectDetailPage() {
     () => ({
       project_id: projectId,
       status: statusFilter,
+      priority: priorityFilter,
       assignee_id: assigneeFilter,
-      search: search.trim() || undefined,
+      search: debouncedSearch.trim() || undefined,
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
       ...SORT_MAP[sortOption],
     }),
-    [projectId, statusFilter, assigneeFilter, search, sortOption],
+    [projectId, statusFilter, priorityFilter, assigneeFilter, debouncedSearch, sortOption, page],
   )
 
   const {
@@ -78,8 +149,19 @@ export function ProjectDetailPage() {
     isLoading: projectLoading,
     error: projectError,
   } = useProjectDetail(projectId)
-  const { data: tasks = [], isLoading: tasksLoading } = useTasks(filters)
-  const { data: users = [] } = useUsers()
+  const {
+    data: tasksData,
+    isLoading: tasksLoading,
+    isFetching: tasksFetching,
+  } = useTasks(filters)
+  const { data: usersData } = useUsers({ activeOnly: true })
+  const users = usersData?.items ?? []
+  const tasks = tasksData?.items ?? []
+  const totalTasks = tasksData?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalTasks / PAGE_SIZE))
+
+  // Always derive the drawer task from live query cache so optimistic updates reflect immediately.
+  const selectedTask = selectedTaskId ? tasks.find((t) => t.id === selectedTaskId) ?? null : null
 
   const updateProject = useUpdateProject(projectId)
   const deleteProject = useDeleteProject()
@@ -119,13 +201,16 @@ export function ProjectDetailPage() {
     try {
       await deleteTask.mutateAsync(deleteTaskTarget.id)
       showToast(`Deleted "${deleteTaskTarget.title}"`)
+      if (selectedTaskId === deleteTaskTarget.id) setSelectedTaskId(null)
       setDeleteTaskTarget(null)
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to delete task', 'error')
     }
   }
 
-  const hasActiveFilters = Boolean(search.trim() || statusFilter || assigneeFilter)
+  const hasActiveFilters = Boolean(
+    searchInput.trim() || statusFilter || priorityFilter || assigneeFilter,
+  )
 
   if (projectLoading) {
     return (
@@ -180,13 +265,28 @@ export function ProjectDetailPage() {
                 <span className="text-slate-800">{project.owner?.full_name ?? 'Unassigned'}</span>
               </span>
               <span className="text-slate-300">•</span>
-              <span>To Do: {project.status_counts.todo}</span>
-              <span>In Progress: {project.status_counts.in_progress}</span>
-              <span>Done: {project.status_counts.done}</span>
+              <span>Todo: {project.status_counts.todo ?? 0}</span>
+              <span>In Progress: {project.status_counts.in_progress ?? 0}</span>
+              <span>Completed: {project.status_counts.done ?? 0}</span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {tasks.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  exportTasksCsv(
+                    tasks,
+                    `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-tasks.csv`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="h-4 w-4" />
+                Export CSV
+              </button>
+            )}
             {isManagerOrAdmin && (
               <>
                 <button
@@ -222,120 +322,146 @@ export function ProjectDetailPage() {
       </div>
 
       {/* Controls toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search tasks..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-            />
+      <div className="space-y-2">
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search tasks..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              />
+            </div>
+
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => updateParam({ status: e.target.value || null, page: null })}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            >
+              <option value="">All statuses</option>
+              {TASK_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {TASK_STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by priority"
+              value={priorityFilter}
+              onChange={(e) => updateParam({ priority: e.target.value || null, page: null })}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            >
+              <option value="">All priorities</option>
+              {TASK_PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {TASK_PRIORITY_LABELS[p]}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by assignee"
+              value={assigneeFilter === '' ? '' : String(assigneeFilter)}
+              onChange={(e) => updateParam({ assignee: e.target.value || null, page: null })}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            >
+              <option value="">All assignees</option>
+              <option value="unassigned">Unassigned</option>
+              {users.map((u) => (
+                <option key={u.id} value={String(u.id)}>
+                  {u.full_name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort tasks"
+              value={sortOption}
+              onChange={(e) => updateParam({ sort: e.target.value, page: null })}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            >
+              <option value="priority_desc">Priority: High → Low</option>
+              <option value="priority_asc">Priority: Low → High</option>
+              <option value="due_asc">Due date: Soonest</option>
+              <option value="due_desc">Due date: Latest</option>
+              <option value="created_desc">Newest first</option>
+              <option value="created_asc">Oldest first</option>
+            </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('')
+                  updateParam({
+                    q: null,
+                    status: null,
+                    priority: null,
+                    assignee: null,
+                    page: null,
+                  })
+                }}
+                className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
 
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as TaskStatus | '')}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+          {/* View toggle */}
+          <div
+            className="inline-flex self-start rounded-xl bg-slate-100 p-1 xl:self-auto"
+            role="group"
+            aria-label="Switch task view"
           >
-            <option value="">All statuses</option>
-            {TASK_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {TASK_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by assignee"
-            value={assigneeFilter === '' ? '' : String(assigneeFilter)}
-            onChange={(e) => {
-              const val = e.target.value
-              if (val === '') setAssigneeFilter('')
-              else if (val === 'unassigned') setAssigneeFilter('unassigned')
-              else setAssigneeFilter(Number(val))
-            }}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-          >
-            <option value="">All assignees</option>
-            <option value="unassigned">Unassigned</option>
-            {users.map((u) => (
-              <option key={u.id} value={String(u.id)}>
-                {u.full_name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Sort tasks"
-            value={sortOption}
-            onChange={(e) => setSortOption(e.target.value as SortOption)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-          >
-            <option value="priority_desc">Priority: High → Low</option>
-            <option value="priority_asc">Priority: Low → High</option>
-            <option value="created_desc">Newest first</option>
-            <option value="created_asc">Oldest first</option>
-          </select>
-
-          {hasActiveFilters && (
             <button
               type="button"
-              onClick={() => {
-                setSearch('')
-                setStatusFilter('')
-                setAssigneeFilter('')
-              }}
-              className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
+              onClick={() => updateParam({ view: 'kanban' })}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                viewMode === 'kanban'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              Clear filters
+              <Columns3 className="h-3.5 w-3.5" />
+              Kanban
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => updateParam({ view: 'table' })}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                viewMode === 'table'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              Table
+            </button>
+          </div>
         </div>
 
-        {/* View toggle */}
-        <div
-          className="inline-flex self-start rounded-xl bg-slate-100 p-1 xl:self-auto"
-          role="group"
-          aria-label="Switch task view"
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode('kanban')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-              viewMode === 'kanban'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Columns3 className="h-3.5 w-3.5" />
-            Kanban
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('table')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-              viewMode === 'table'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Table2 className="h-3.5 w-3.5" />
-            Table
-          </button>
+        {/* Non-disruptive subtle loading bar during background refetches */}
+        <div className="h-1 w-full overflow-hidden rounded-full bg-transparent">
+          {tasksFetching && !tasksLoading && (
+            <div className="h-full w-full animate-pulse rounded-full bg-indigo-400/70" />
+          )}
         </div>
       </div>
 
       {/* Tasks area */}
       {tasksLoading ? (
-        <div className="flex min-h-[16rem] items-center justify-center text-slate-500">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
-          Loading tasks...
+        <div className="grid animate-pulse grid-cols-1 gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-80 rounded-2xl border border-slate-200/80 bg-slate-100/70" />
+          ))}
         </div>
-      ) : tasks.length === 0 && viewMode === 'table' ? (
+      ) : tasks.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
           <Inbox className="h-10 w-10 text-slate-300" />
           <h3 className="mt-3 text-base font-semibold text-slate-900">
@@ -348,27 +474,84 @@ export function ProjectDetailPage() {
                 ? 'Add the first task to start tracking progress in this project.'
                 : 'No tasks have been added to this project yet.'}
           </p>
+          {!hasActiveFilters && isManagerOrAdmin && (
+            <button
+              type="button"
+              onClick={() => openCreateTask('todo')}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              <Plus className="h-4 w-4" />
+              Create first task
+            </button>
+          )}
         </div>
-      ) : viewMode === 'kanban' ? (
-        <KanbanBoard
-          tasks={tasks}
-          canManageTasks={isManagerOrAdmin}
-          currentUserId={user?.id ?? -1}
-          onStatusChange={handleStatusChange}
-          onEdit={openEditTask}
-          onDelete={setDeleteTaskTarget}
-          onQuickAdd={openCreateTask}
-        />
       ) : (
-        <TaskTable
-          tasks={tasks}
-          canManageTasks={isManagerOrAdmin}
-          currentUserId={user?.id ?? -1}
-          onStatusChange={handleStatusChange}
-          onEdit={openEditTask}
-          onDelete={setDeleteTaskTarget}
-        />
+        <div className={`space-y-4 transition-opacity ${tasksFetching ? 'opacity-75' : 'opacity-100'}`}>
+          {viewMode === 'kanban' ? (
+            <KanbanBoard
+              tasks={tasks}
+              canManageTasks={isManagerOrAdmin}
+              currentUserId={user?.id ?? -1}
+              activeStatusFilter={statusFilter}
+              onStatusChange={handleStatusChange}
+              onSelect={(task) => setSelectedTaskId(task.id)}
+              onEdit={openEditTask}
+              onDelete={setDeleteTaskTarget}
+              onQuickAdd={openCreateTask}
+            />
+          ) : (
+            <TaskTable
+              tasks={tasks}
+              canManageTasks={isManagerOrAdmin}
+              currentUserId={user?.id ?? -1}
+              onStatusChange={handleStatusChange}
+              onSelect={(task) => setSelectedTaskId(task.id)}
+              onEdit={openEditTask}
+              onDelete={setDeleteTaskTarget}
+            />
+          )}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
+              <p className="text-xs text-slate-500">
+                Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalTasks)} of{' '}
+                {totalTasks} tasks
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page === 0}
+                  onClick={() => updateParam({ page: String(page - 1) })}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={page + 1 >= totalPages}
+                  onClick={() => updateParam({ page: String(page + 1) })}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
+
+      {/* Detail Slide-Over Drawer with Activity Log */}
+      <TaskDetailDrawer
+        task={selectedTask}
+        canManageTasks={isManagerOrAdmin}
+        currentUserId={user?.id ?? -1}
+        onClose={() => setSelectedTaskId(null)}
+        onStatusChange={handleStatusChange}
+        onEdit={(task) => openEditTask(task)}
+        onDelete={(task) => setDeleteTaskTarget(task)}
+      />
 
       {/* Modals */}
       <ProjectFormModal
@@ -401,61 +584,35 @@ export function ProjectDetailPage() {
         }}
       />
 
-      <Modal
+      <ConfirmModal
         open={deleteProjectOpen}
         onClose={() => setDeleteProjectOpen(false)}
         title="Delete Project"
         description="This permanently removes the project and all of its tasks."
-      >
-        <p className="text-sm text-slate-600">
-          Delete <span className="font-semibold text-slate-900">{project.name}</span>?
-        </p>
-        <div className="mt-5 flex justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={() => setDeleteProjectOpen(false)}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={deleteProject.isPending}
-            onClick={handleConfirmDeleteProject}
-            className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-          >
-            {deleteProject.isPending ? 'Deleting...' : 'Delete Project'}
-          </button>
-        </div>
-      </Modal>
+        confirmLabel="Delete Project"
+        isPending={deleteProject.isPending}
+        onConfirm={handleConfirmDeleteProject}
+        message={
+          <>
+            Delete <span className="font-semibold text-slate-900">{project.name}</span>?
+          </>
+        }
+      />
 
-      <Modal
+      <ConfirmModal
         open={Boolean(deleteTaskTarget)}
         onClose={() => setDeleteTaskTarget(null)}
         title="Delete Task"
-      >
-        <p className="text-sm text-slate-600">
-          Are you sure you want to delete{' '}
-          <span className="font-semibold text-slate-900">{deleteTaskTarget?.title}</span>?
-        </p>
-        <div className="mt-5 flex justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={() => setDeleteTaskTarget(null)}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={deleteTask.isPending}
-            onClick={handleConfirmDeleteTask}
-            className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-          >
-            {deleteTask.isPending ? 'Deleting...' : 'Delete Task'}
-          </button>
-        </div>
-      </Modal>
+        confirmLabel="Delete Task"
+        isPending={deleteTask.isPending}
+        onConfirm={handleConfirmDeleteTask}
+        message={
+          <>
+            Are you sure you want to delete{' '}
+            <span className="font-semibold text-slate-900">{deleteTaskTarget?.title}</span>?
+          </>
+        }
+      />
     </div>
   )
 }

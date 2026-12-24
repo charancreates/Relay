@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Loader2, Trash2, UserPlus, Users } from 'lucide-react'
+import { Pencil, Trash2, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react'
 import { RoleBadge } from '../components/Badges'
+import { ConfirmModal } from '../components/ConfirmModal'
 import { Modal } from '../components/Modal'
 import {
   useCreateTeamMember,
@@ -19,12 +20,16 @@ const MANAGER_ASSIGNABLE_ROLES: UserRole[] = ['employee']
 export function TeamPage() {
   const { user, isAdmin, isManagerOrAdmin } = useAuth()
   const { showToast } = useToast()
-  const { data: members = [], isLoading, error } = useUsers()
+  const { data, isLoading, error } = useUsers({ activeOnly: false })
+  const members = data?.items ?? []
   const createMember = useCreateTeamMember()
   const updateMember = useUpdateTeamMember()
   const deleteMember = useDeleteTeamMember()
 
   const [addOpen, setAddOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<TeamMember | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editError, setEditError] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<TeamMember | null>(null)
 
   const [fullName, setFullName] = useState('')
@@ -32,6 +37,7 @@ export function TeamPage() {
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<UserRole>('employee')
   const [formError, setFormError] = useState<string | null>(null)
+  const [busyMemberId, setBusyMemberId] = useState<number | null>(null)
 
   const assignableRoles = isAdmin ? ADMIN_ASSIGNABLE_ROLES : MANAGER_ASSIGNABLE_ROLES
 
@@ -44,8 +50,18 @@ export function TeamPage() {
     setAddOpen(true)
   }
 
+  const openEditModal = (member: TeamMember) => {
+    setEditTarget(member)
+    setEditName(member.full_name)
+    setEditError(null)
+  }
+
   const handleAddMember = async (e: FormEvent) => {
     e.preventDefault()
+    if (fullName.trim().length < 2) {
+      setFormError('Full name must be at least 2 characters.')
+      return
+    }
     if (password.length < 8) {
       setFormError('Temporary password must be at least 8 characters.')
       return
@@ -65,13 +81,53 @@ export function TeamPage() {
     }
   }
 
+  const handleEditMember = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!editTarget) return
+    if (editName.trim().length < 2) {
+      setEditError('Full name must be at least 2 characters.')
+      return
+    }
+    setEditError(null)
+    try {
+      await updateMember.mutateAsync({
+        memberId: editTarget.id,
+        payload: { full_name: editName.trim() },
+      })
+      showToast('Updated member name')
+      setEditTarget(null)
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update member.')
+    }
+  }
+
   const handleRoleChange = async (member: TeamMember, nextRole: UserRole) => {
     if (member.role === nextRole) return
+    setBusyMemberId(member.id)
     try {
       await updateMember.mutateAsync({ memberId: member.id, payload: { role: nextRole } })
       showToast(`Updated ${member.full_name}'s role to ${USER_ROLE_LABELS[nextRole]}`)
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to update role', 'error')
+    } finally {
+      setBusyMemberId(null)
+    }
+  }
+
+  const handleToggleActive = async (member: TeamMember) => {
+    setBusyMemberId(member.id)
+    try {
+      const nextActive = !member.is_active
+      await updateMember.mutateAsync({ memberId: member.id, payload: { is_active: nextActive } })
+      showToast(
+        nextActive
+          ? `Reactivated ${member.full_name}`
+          : `Deactivated ${member.full_name}`,
+      )
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update status', 'error')
+    } finally {
+      setBusyMemberId(null)
     }
   }
 
@@ -92,7 +148,7 @@ export function TeamPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Team</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Manage people and roles inside{' '}
+            Manage people, access, and roles inside{' '}
             <span className="font-medium text-slate-700">
               {user?.organization.name ?? 'your organization'}
             </span>
@@ -112,9 +168,10 @@ export function TeamPage() {
       </div>
 
       {isLoading ? (
-        <div className="flex min-h-[16rem] items-center justify-center text-slate-500">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
-          Loading team members...
+        <div className="animate-pulse space-y-2 rounded-2xl border border-slate-200/80 bg-white p-6">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-14 rounded-xl bg-slate-100" />
+          ))}
         </div>
       ) : error ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
@@ -126,7 +183,8 @@ export function TeamPage() {
             <div className="flex items-center gap-2">
               <Users className="h-4.5 w-4.5 text-indigo-600" />
               <h2 className="text-sm font-semibold text-slate-900">
-                {members.length} {members.length === 1 ? 'member' : 'members'}
+                {data?.total ?? members.length}{' '}
+                {(data?.total ?? members.length) === 1 ? 'member' : 'members'}
               </h2>
             </div>
             {!isManagerOrAdmin && (
@@ -137,21 +195,39 @@ export function TeamPage() {
           <div className="divide-y divide-slate-100">
             {members.map((member) => {
               const isSelf = member.id === user?.id
+              const isBusy = busyMemberId === member.id
               return (
                 <div
                   key={member.id}
                   className="flex flex-wrap items-center justify-between gap-4 px-6 py-4"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-semibold ${
+                        member.is_active
+                          ? 'bg-indigo-100 text-indigo-700'
+                          : 'bg-slate-100 text-slate-400'
+                      }`}
+                    >
                       {getInitials(member.full_name)}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900">{member.full_name}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p
+                          className={`text-sm font-semibold ${
+                            member.is_active ? 'text-slate-900' : 'text-slate-400 line-through'
+                          }`}
+                        >
+                          {member.full_name}
+                        </p>
                         {isSelf && (
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                             You
+                          </span>
+                        )}
+                        {!member.is_active && (
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600 ring-1 ring-rose-200 ring-inset">
+                            Inactive
                           </span>
                         )}
                       </div>
@@ -159,13 +235,14 @@ export function TeamPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {isAdmin && !isSelf ? (
                       <select
                         aria-label={`Role for ${member.full_name}`}
+                        disabled={isBusy}
                         value={member.role}
                         onChange={(e) => handleRoleChange(member, e.target.value as UserRole)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none disabled:opacity-50"
                       >
                         {ADMIN_ASSIGNABLE_ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -177,15 +254,48 @@ export function TeamPage() {
                       <RoleBadge role={member.role} />
                     )}
 
-                    {isAdmin && !isSelf && (
+                    {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => setRemoveTarget(member)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        aria-label={`Remove ${member.full_name}`}
+                        disabled={isBusy}
+                        onClick={() => openEditModal(member)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-50"
+                        aria-label={`Edit ${member.full_name}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Pencil className="h-4 w-4" />
                       </button>
+                    )}
+
+                    {isAdmin && !isSelf && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleToggleActive(member)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-amber-600 disabled:opacity-50"
+                          title={member.is_active ? 'Deactivate member' : 'Reactivate member'}
+                          aria-label={
+                            member.is_active
+                              ? `Deactivate ${member.full_name}`
+                              : `Reactivate ${member.full_name}`
+                          }
+                        >
+                          {member.is_active ? (
+                            <UserMinus className="h-4 w-4" />
+                          ) : (
+                            <UserCheck className="h-4 w-4 text-emerald-600" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setRemoveTarget(member)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                          aria-label={`Remove ${member.full_name}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -295,35 +405,68 @@ export function TeamPage() {
         </form>
       </Modal>
 
-      {/* Remove Member Modal */}
+      {/* Edit Member Name Modal */}
       <Modal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title="Edit Team Member"
+      >
+        <form onSubmit={handleEditMember} className="space-y-4">
+          {editError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {editError}
+            </div>
+          )}
+          <div>
+            <label htmlFor="edit-member-name" className="block text-sm font-medium text-slate-700">
+              Full name
+            </label>
+            <input
+              id="edit-member-name"
+              type="text"
+              required
+              minLength={2}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setEditTarget(null)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={updateMember.isPending}
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {updateMember.isPending ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Remove Member Modal */}
+      <ConfirmModal
         open={Boolean(removeTarget)}
         onClose={() => setRemoveTarget(null)}
         title="Remove Team Member"
         description="Their assigned tasks will stay in place as unassigned."
-      >
-        <p className="text-sm text-slate-600">
-          Remove <span className="font-semibold text-slate-900">{removeTarget?.full_name}</span>{' '}
-          from this organization?
-        </p>
-        <div className="mt-5 flex justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={() => setRemoveTarget(null)}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={deleteMember.isPending}
-            onClick={handleConfirmRemove}
-            className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-          >
-            {deleteMember.isPending ? 'Removing...' : 'Remove'}
-          </button>
-        </div>
-      </Modal>
+        confirmLabel="Remove"
+        pendingLabel="Removing..."
+        isPending={deleteMember.isPending}
+        onConfirm={handleConfirmRemove}
+        message={
+          <>
+            Remove <span className="font-semibold text-slate-900">{removeTarget?.full_name}</span>{' '}
+            from this organization?
+          </>
+        }
+      />
     </div>
   )
 }
