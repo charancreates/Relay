@@ -1,7 +1,17 @@
 from datetime import date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, Enum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    Enum,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -10,12 +20,28 @@ from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.project import Project
+    from app.models.task_activity import TaskActivity
     from app.models.user import User
 
 
 class Task(TimestampMixin, Base):
     __tablename__ = "tasks"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "organization_id"],
+            ["projects.id", "projects.organization_id"],
+            name="fk_tasks_project_org",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["assignee_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            name="fk_tasks_assignee_org",
+            ondelete="SET NULL (assignee_id)",
+        ),
+        CheckConstraint("char_length(btrim(title)) >= 2", name="ck_tasks_title_len"),
+        Index("ix_tasks_org_status", "organization_id", "status"),
+        Index("ix_tasks_org_due_date", "organization_id", "due_date"),
         Index("ix_tasks_project_status", "project_id", "status"),
         Index("ix_tasks_assignee_status", "assignee_id", "status"),
         Index("ix_tasks_project_priority_created", "project_id", "priority", "created_at"),
@@ -43,22 +69,31 @@ class Task(TimestampMixin, Base):
         server_default=TaskPriority.MEDIUM.value,
     )
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    project_id: Mapped[int] = mapped_column(
+    project_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    assignee_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    organization_id: Mapped[int] = mapped_column(
         Integer,
-        ForeignKey("projects.id", ondelete="CASCADE"),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
         nullable=False,
-    )
-    assignee_id: Mapped[int | None] = mapped_column(
-        Integer,
-        ForeignKey("users.id", ondelete="SET NULL"),
-        nullable=True,
+        index=True,
     )
 
     project: Mapped["Project"] = relationship(
         "Project",
         back_populates="tasks",
+        foreign_keys=[project_id, organization_id],
+        overlaps="assigned_tasks,assignee",
     )
     assignee: Mapped["User | None"] = relationship(
         "User",
         back_populates="assigned_tasks",
+        foreign_keys=[assignee_id, organization_id],
+        overlaps="project,tasks",
+    )
+    activities: Mapped[list["TaskActivity"]] = relationship(
+        "TaskActivity",
+        back_populates="task",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="TaskActivity.created_at.desc(), TaskActivity.id.desc()",
     )

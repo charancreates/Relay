@@ -4,12 +4,16 @@ export const TOKEN_STORAGE_KEY = 'relay_access_token'
 export class ApiError extends Error {
   status: number
   detail: string
+  code?: string
+  requestId?: string
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, code?: string, requestId?: string) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
+    this.code = code
+    this.requestId = requestId
   }
 }
 
@@ -33,18 +37,36 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
   skipAuth?: boolean
 }
 
-function extractErrorMessage(data: unknown, fallback: string): string {
-  if (!data || typeof data !== 'object') return fallback
-  const detail = (data as { detail?: unknown }).detail
-  if (typeof detail === 'string') return detail
-  if (Array.isArray(detail) && detail.length > 0) {
-    const first = detail[0] as { msg?: string; loc?: Array<string | number> }
-    if (first?.msg) {
-      const field = first.loc ? String(first.loc[first.loc.length - 1]) : ''
-      return field && field !== 'body' ? `${field}: ${first.msg}` : first.msg
+function extractErrorInfo(
+  data: unknown,
+  fallback: string,
+): { message: string; code?: string; requestId?: string } {
+  if (!data || typeof data !== 'object') return { message: fallback }
+
+  const obj = data as {
+    detail?: unknown
+    error?: { code?: string; message?: string; request_id?: string }
+  }
+
+  if (obj.error?.message) {
+    return {
+      message: obj.error.message,
+      code: obj.error.code,
+      requestId: obj.error.request_id,
     }
   }
-  return fallback
+
+  if (typeof obj.detail === 'string') return { message: obj.detail }
+  if (Array.isArray(obj.detail) && obj.detail.length > 0) {
+    const first = obj.detail[0] as { msg?: string; loc?: Array<string | number> }
+    if (first?.msg) {
+      const field = first.loc ? String(first.loc[first.loc.length - 1]) : ''
+      return {
+        message: field && field !== 'body' ? `${field}: ${first.msg}` : first.msg,
+      }
+    }
+  }
+  return { message: fallback }
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -82,9 +104,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (response.status === 401 && !skipAuth && onUnauthorized) {
       onUnauthorized()
     }
+    const info = extractErrorInfo(data, `Request failed (${response.status})`)
     throw new ApiError(
       response.status,
-      extractErrorMessage(data, `Request failed (${response.status})`),
+      info.message,
+      info.code,
+      info.requestId ?? response.headers.get('X-Request-ID') ?? undefined,
     )
   }
 

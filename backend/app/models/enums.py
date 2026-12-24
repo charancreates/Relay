@@ -24,3 +24,22 @@ class TaskPriority(str, enum.Enum):
     MEDIUM = "medium"
     HIGH = "high"
     URGENT = "urgent"
+
+
+class TaskSortBy(str, enum.Enum):
+    CREATED_AT = "created_at"
+    PRIORITY = "priority"
+    DUE_DATE = "due_date"
+
+
+class SortOrder(str, enum.Enum):
+    ASC = "asc"
+    DESC = "desc"
+
+
+class TaskActivityAction(str, enum.Enum):
+    CREATED = "created"
+    UPDATED = "updated"
+    STATUS_CHANGED = "status_changed"
+    ASSIGNED = "assigned"
+    UNASSIGNED = "unassigned"

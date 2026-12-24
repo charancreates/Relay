@@ -1,14 +1,15 @@
-from typing import Literal
+from datetime import date
 
-from sqlalchemy import case, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.enums import TaskPriority, TaskStatus
-from app.models.project import Project
+from app.models.enums import SortOrder, TaskPriority, TaskSortBy, TaskStatus
 from app.models.task import Task
 
-SortBy = Literal["created_at", "priority"]
-SortOrder = Literal["asc", "desc"]
+
+def _escape_like(value: str) -> str:
+    """Escape SQL LIKE metacharacters so user input matches literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class TaskRepository:
@@ -21,37 +22,44 @@ class TaskRepository:
         organization_id: int,
         project_id: int | None = None,
         status: TaskStatus | None = None,
+        priority: TaskPriority | None = None,
         assignee_id: int | None = None,
         unassigned: bool = False,
         search: str | None = None,
-        sort_by: SortBy = "created_at",
-        sort_order: SortOrder = "desc",
-    ) -> list[Task]:
-        stmt = (
-            select(Task)
-            .join(Project, Task.project_id == Project.id)
-            .where(Project.organization_id == organization_id)
-            .options(joinedload(Task.assignee))
-        )
+        sort_by: TaskSortBy = TaskSortBy.CREATED_AT,
+        sort_order: SortOrder = SortOrder.DESC,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> tuple[list[Task], int]:
+        base_stmt = select(Task).where(Task.organization_id == organization_id)
 
         if project_id is not None:
-            stmt = stmt.where(Task.project_id == project_id)
+            base_stmt = base_stmt.where(Task.project_id == project_id)
         if status is not None:
-            stmt = stmt.where(Task.status == status)
+            base_stmt = base_stmt.where(Task.status == status)
+        if priority is not None:
+            base_stmt = base_stmt.where(Task.priority == priority)
         if unassigned:
-            stmt = stmt.where(Task.assignee_id.is_(None))
+            base_stmt = base_stmt.where(Task.assignee_id.is_(None))
         elif assignee_id is not None:
-            stmt = stmt.where(Task.assignee_id == assignee_id)
+            base_stmt = base_stmt.where(Task.assignee_id == assignee_id)
         if search:
-            pattern = f"%{search.strip()}%"
-            stmt = stmt.where(
-                or_(
-                    Task.title.ilike(pattern),
-                    Task.description.ilike(pattern),
+            trimmed = search.strip()
+            if trimmed:
+                pattern = f"%{_escape_like(trimmed)}%"
+                base_stmt = base_stmt.where(
+                    or_(
+                        Task.title.ilike(pattern, escape="\\"),
+                        Task.description.ilike(pattern, escape="\\"),
+                    )
                 )
-            )
 
-        if sort_by == "priority":
+        count_stmt = select(func.count()).select_from(base_stmt.subquery())
+        total = int(self.db.scalar(count_stmt) or 0)
+
+        items_stmt = base_stmt.options(joinedload(Task.assignee))
+
+        if sort_by == TaskSortBy.PRIORITY:
             sort_expr = case(
                 (Task.priority == TaskPriority.URGENT, 4),
                 (Task.priority == TaskPriority.HIGH, 3),
@@ -59,21 +67,33 @@ class TaskRepository:
                 (Task.priority == TaskPriority.LOW, 1),
                 else_=0,
             )
+            order_cols = (
+                (sort_expr.asc(), Task.id.asc())
+                if sort_order == SortOrder.ASC
+                else (sort_expr.desc(), Task.id.desc())
+            )
+        elif sort_by == TaskSortBy.DUE_DATE:
+            # Always keep NULL due dates at the end regardless of direction.
+            nulls_last = case((Task.due_date.is_(None), 1), else_=0)
+            date_order = (
+                Task.due_date.asc() if sort_order == SortOrder.ASC else Task.due_date.desc()
+            )
+            id_order = Task.id.asc() if sort_order == SortOrder.ASC else Task.id.desc()
+            order_cols = (nulls_last.asc(), date_order, id_order)
         else:
-            sort_expr = Task.created_at
+            order_cols = (
+                (Task.created_at.asc(), Task.id.asc())
+                if sort_order == SortOrder.ASC
+                else (Task.created_at.desc(), Task.id.desc())
+            )
 
-        if sort_order == "asc":
-            stmt = stmt.order_by(sort_expr.asc(), Task.id.asc())
-        else:
-            stmt = stmt.order_by(sort_expr.desc(), Task.id.desc())
-
-        return list(self.db.scalars(stmt).all())
+        items_stmt = items_stmt.order_by(*order_cols).limit(limit).offset(offset)
+        return list(self.db.scalars(items_stmt).all()), total
 
     def get_by_id(self, task_id: int, organization_id: int) -> Task | None:
         stmt = (
             select(Task)
-            .join(Project, Task.project_id == Project.id)
-            .where(Task.id == task_id, Project.organization_id == organization_id)
+            .where(Task.id == task_id, Task.organization_id == organization_id)
             .options(joinedload(Task.assignee))
         )
         return self.db.scalar(stmt)
@@ -86,11 +106,12 @@ class TaskRepository:
         description: str | None,
         status: TaskStatus,
         priority: TaskPriority,
-        due_date,
+        due_date: date | None,
         project_id: int,
         assignee_id: int | None,
     ) -> Task:
         task = Task(
+            organization_id=organization_id,
             title=title,
             description=description,
             status=status,
@@ -100,16 +121,16 @@ class TaskRepository:
             assignee_id=assignee_id,
         )
         self.db.add(task)
-        self.db.commit()
-        return self.get_by_id(task.id, organization_id)  # type: ignore[return-value]
+        self.db.flush()
+        return task
 
-    def update(self, task: Task, changes: dict, *, organization_id: int) -> Task:
+    def update(self, task: Task, changes: dict[str, object]) -> Task:
         for field, value in changes.items():
             setattr(task, field, value)
         self.db.add(task)
-        self.db.commit()
-        return self.get_by_id(task.id, organization_id)  # type: ignore[return-value]
+        self.db.flush()
+        return task
 
     def delete(self, task: Task) -> None:
         self.db.delete(task)
-        self.db.commit()
+        self.db.flush()

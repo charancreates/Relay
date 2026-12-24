@@ -16,6 +16,8 @@ from app.models import (
     Project,
     ProjectStatus,
     Task,
+    TaskActivity,
+    TaskActivityAction,
     TaskPriority,
     TaskStatus,
     User,
@@ -103,6 +105,7 @@ def _get_or_create_project(
 def _get_or_create_task(
     db: Session,
     *,
+    organization_id: int,
     project_id: int,
     title: str,
     description: str,
@@ -110,14 +113,20 @@ def _get_or_create_task(
     priority: TaskPriority,
     due_date: date | None,
     assignee_id: int | None,
+    actor_id: int | None,
 ) -> tuple[Task, bool]:
     existing = db.scalar(
-        select(Task).where(Task.project_id == project_id, Task.title == title)
+        select(Task).where(
+            Task.organization_id == organization_id,
+            Task.project_id == project_id,
+            Task.title == title,
+        )
     )
     if existing is not None:
         return existing, False
 
     task = Task(
+        organization_id=organization_id,
         project_id=project_id,
         title=title,
         description=description,
@@ -127,6 +136,16 @@ def _get_or_create_task(
         assignee_id=assignee_id,
     )
     db.add(task)
+    db.flush()
+    db.add(
+        TaskActivity(
+            task_id=task.id,
+            organization_id=organization_id,
+            actor_id=actor_id,
+            action=TaskActivityAction.CREATED,
+            new_value=title,
+        )
+    )
     db.flush()
     return task, True
 
@@ -288,6 +307,7 @@ def seed_database(db: Session) -> dict[str, int]:
     for project_id, title, description, status, priority, due_date, assignee_id in task_specs:
         _, created = _get_or_create_task(
             db,
+            organization_id=demo_org.id,
             project_id=project_id,
             title=title,
             description=description,
@@ -295,6 +315,7 @@ def seed_database(db: Session) -> dict[str, int]:
             priority=priority,
             due_date=due_date,
             assignee_id=assignee_id,
+            actor_id=manager.id,
         )
         if created:
             counts["tasks_created"] += 1

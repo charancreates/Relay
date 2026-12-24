@@ -1,7 +1,7 @@
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session, joinedload
 
-from app.models.enums import ProjectStatus
+from app.models.enums import ProjectStatus, TaskStatus
 from app.models.project import Project
 from app.models.task import Task
 
@@ -10,26 +10,62 @@ class ProjectRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def list_with_task_counts(
+    def list_with_status_counts(
         self,
         *,
         organization_id: int,
         status: ProjectStatus | None = None,
-    ) -> list[tuple[Project, int]]:
-        task_count = func.count(Task.id).label("task_count")
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[tuple[Project, dict[str, int]]], int]:
+        count_stmt = select(func.count(Project.id)).where(
+            Project.organization_id == organization_id
+        )
+        if status is not None:
+            count_stmt = count_stmt.where(Project.status == status)
+        total = int(self.db.scalar(count_stmt) or 0)
+
+        todo_sum = func.coalesce(func.sum(case((Task.status == TaskStatus.TODO, 1), else_=0)), 0)
+        in_progress_sum = func.coalesce(
+            func.sum(case((Task.status == TaskStatus.IN_PROGRESS, 1), else_=0)), 0
+        )
+        done_sum = func.coalesce(func.sum(case((Task.status == TaskStatus.DONE, 1), else_=0)), 0)
+
         stmt = (
-            select(Project, task_count)
-            .outerjoin(Task, Task.project_id == Project.id)
+            select(
+                Project,
+                todo_sum.label("todo_count"),
+                in_progress_sum.label("in_progress_count"),
+                done_sum.label("done_count"),
+            )
+            .outerjoin(
+                Task,
+                (Task.project_id == Project.id)
+                & (Task.organization_id == Project.organization_id),
+            )
             .where(Project.organization_id == organization_id)
             .options(joinedload(Project.owner))
             .group_by(Project.id)
             .order_by(Project.created_at.desc(), Project.id.desc())
+            .limit(limit)
+            .offset(offset)
         )
         if status is not None:
             stmt = stmt.where(Project.status == status)
 
         rows = self.db.execute(stmt).all()
-        return [(project, int(count)) for project, count in rows]
+        items = [
+            (
+                project,
+                {
+                    TaskStatus.TODO.value: int(todo),
+                    TaskStatus.IN_PROGRESS.value: int(in_progress),
+                    TaskStatus.DONE.value: int(done),
+                },
+            )
+            for project, todo, in_progress, done in rows
+        ]
+        return items, total
 
     def get_by_id(self, project_id: int, organization_id: int) -> Project | None:
         stmt = (
@@ -39,20 +75,19 @@ class ProjectRepository:
         )
         return self.db.scalar(stmt)
 
-    def get_detail_by_id(self, project_id: int, organization_id: int) -> Project | None:
+    def get_status_counts(self, project_id: int, organization_id: int) -> dict[str, int]:
         stmt = (
-            select(Project)
-            .where(Project.id == project_id, Project.organization_id == organization_id)
-            .options(
-                joinedload(Project.owner),
-                selectinload(Project.tasks).joinedload(Task.assignee),
+            select(Task.status, func.count(Task.id))
+            .where(
+                Task.project_id == project_id,
+                Task.organization_id == organization_id,
             )
+            .group_by(Task.status)
         )
-        return self.db.scalar(stmt)
-
-    def get_task_count(self, project_id: int) -> int:
-        stmt = select(func.count(Task.id)).where(Task.project_id == project_id)
-        return int(self.db.scalar(stmt) or 0)
+        counts = {task_status.value: 0 for task_status in TaskStatus}
+        for task_status, count in self.db.execute(stmt).all():
+            counts[task_status.value] = int(count)
+        return counts
 
     def create(
         self,
@@ -71,17 +106,16 @@ class ProjectRepository:
             organization_id=organization_id,
         )
         self.db.add(project)
-        self.db.commit()
-        return self.get_by_id(project.id, organization_id)  # type: ignore[return-value]
+        self.db.flush()
+        return project
 
-    def update(self, project: Project, changes: dict) -> Project:
-        org_id = project.organization_id
+    def update(self, project: Project, changes: dict[str, object]) -> Project:
         for field, value in changes.items():
             setattr(project, field, value)
         self.db.add(project)
-        self.db.commit()
-        return self.get_by_id(project.id, org_id)  # type: ignore[return-value]
+        self.db.flush()
+        return project
 
     def delete(self, project: Project) -> None:
         self.db.delete(project)
-        self.db.commit()
+        self.db.flush()

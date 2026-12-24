@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Layers, Loader2 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 
+const SHOW_DEMO_ACCOUNTS = import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === 'true'
+
 const DEMO_ACCOUNTS = [
   { label: 'Admin', email: 'admin@relay.dev', password: 'Admin123!' },
   { label: 'Manager', email: 'manager@relay.dev', password: 'Manager123!' },
@@ -97,27 +99,29 @@ export function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-100 pt-5">
-            <p className="mb-2.5 text-center text-xs font-medium text-slate-500">
-              Quick-fill seeded local accounts
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {DEMO_ACCOUNTS.map((acct) => (
-                <button
-                  key={acct.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acct.email)
-                    setPassword(acct.password)
-                    setError(null)
-                  }}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-                >
-                  {acct.label}
-                </button>
-              ))}
+          {SHOW_DEMO_ACCOUNTS && (
+            <div className="mt-6 border-t border-slate-100 pt-5">
+              <p className="mb-2.5 text-center text-xs font-medium text-slate-500">
+                Quick-fill seeded local accounts
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {DEMO_ACCOUNTS.map((acct) => (
+                  <button
+                    key={acct.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acct.email)
+                      setPassword(acct.password)
+                      setError(null)
+                    }}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    {acct.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <p className="mt-6 text-center text-sm text-slate-600">

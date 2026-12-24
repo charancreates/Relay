@@ -1,24 +1,31 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import ProjectStatus
-from app.schemas.task import TaskResponse
+from app.schemas.common import ProjectNameStr
 from app.schemas.user import UserSummary
 
 
 class ProjectCreate(BaseModel):
-    name: str = Field(..., min_length=2, max_length=150)
-    description: str | None = None
+    name: ProjectNameStr
+    description: str | None = Field(default=None, max_length=5000)
     status: ProjectStatus = ProjectStatus.ACTIVE
-    owner_id: int | None = None
+    owner_id: int | None = Field(default=None, ge=1)
 
 
 class ProjectUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=150)
-    description: str | None = None
+    name: ProjectNameStr | None = None
+    description: str | None = Field(default=None, max_length=5000)
     status: ProjectStatus | None = None
-    owner_id: int | None = None
+    owner_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("name", "status", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Field cannot be null")
+        return value
 
 
 class ProjectResponse(BaseModel):
@@ -31,10 +38,6 @@ class ProjectResponse(BaseModel):
     owner_id: int | None
     owner: UserSummary | None = None
     task_count: int = 0
+    status_counts: dict[str, int] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
-
-
-class ProjectDetailResponse(ProjectResponse):
-    status_counts: dict[str, int] = Field(default_factory=dict)
-    tasks: list[TaskResponse] = Field(default_factory=list)

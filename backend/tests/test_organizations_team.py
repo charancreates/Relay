@@ -1,5 +1,10 @@
+import pytest
+from sqlalchemy.exc import IntegrityError
+
+from app.models import Organization, Project, Task, User, UserRole
+
+
 def test_organization_isolation_across_endpoints(client, admin_headers, manager_headers, users):
-    # Org A creates a project and a task
     project_a = client.post(
         "/api/v1/projects",
         headers=manager_headers,
@@ -15,7 +20,6 @@ def test_organization_isolation_across_endpoints(client, admin_headers, manager_
         },
     ).json()
 
-    # Org B signs up fresh -> gets its own org as admin with empty workspace
     org_b = client.post(
         "/api/v1/auth/register",
         json={
@@ -29,16 +33,14 @@ def test_organization_isolation_across_endpoints(client, admin_headers, manager_
     assert org_b["user"]["role"] == "admin"
     assert org_b["user"]["organization_id"] != users["admin"].organization_id
 
-    # Org B sees ONLY its own empty workspace
-    assert client.get("/api/v1/projects", headers=org_b_headers).json() == []
-    assert client.get("/api/v1/tasks", headers=org_b_headers).json() == []
+    assert client.get("/api/v1/projects", headers=org_b_headers).json()["items"] == []
+    assert client.get("/api/v1/tasks", headers=org_b_headers).json()["items"] == []
     dash_b = client.get("/api/v1/dashboard", headers=org_b_headers).json()
     assert dash_b["total_projects"] == 0
     assert dash_b["total_tasks"] == 0
     assert len(dash_b["employee_distribution"]) == 1
     assert dash_b["employee_distribution"][0]["email"] == "ben@bravo.dev"
 
-    # Org B cannot access or mutate Org A's project, task, or users
     assert client.get(f"/api/v1/projects/{project_a['id']}", headers=org_b_headers).status_code == 404
     assert (
         client.patch(
@@ -50,6 +52,7 @@ def test_organization_isolation_across_endpoints(client, admin_headers, manager_
     )
     assert client.delete(f"/api/v1/projects/{project_a['id']}", headers=org_b_headers).status_code == 404
     assert client.get(f"/api/v1/tasks/{task_a['id']}", headers=org_b_headers).status_code == 404
+    assert client.get(f"/api/v1/tasks/{task_a['id']}/activity", headers=org_b_headers).status_code == 404
     assert (
         client.patch(
             f"/api/v1/users/{users['alice'].id}",
@@ -59,7 +62,6 @@ def test_organization_isolation_across_endpoints(client, admin_headers, manager_
         == 404
     )
 
-    # Org B cannot assign Org A's user to an Org B project
     project_b = client.post(
         "/api/v1/projects",
         headers=org_b_headers,
@@ -75,13 +77,51 @@ def test_organization_isolation_across_endpoints(client, admin_headers, manager_
         },
     )
     assert bad_assign.status_code == 404
-
-    # Org A still sees its own project intact
     assert client.get(f"/api/v1/projects/{project_a['id']}", headers=admin_headers).status_code == 200
 
 
+def test_database_enforces_tenant_composite_fk_and_case_insensitive_email(db_session, users):
+    other_org = Organization(name="Other Org", slug="other-org-db")
+    db_session.add(other_org)
+    db_session.flush()
+
+    other_project = Project(
+        name="Other Project",
+        organization_id=other_org.id,
+        owner_id=None,
+    )
+    db_session.add(other_project)
+    db_session.flush()
+
+    # Cross-org task assignee must be rejected by PostgreSQL composite FK.
+    with db_session.begin_nested():
+        db_session.add(
+            Task(
+                title="Cross Tenant DB Violation",
+                project_id=other_project.id,
+                organization_id=other_org.id,
+                assignee_id=users["alice"].id,
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db_session.flush()
+
+    # Case-insensitive email uniqueness must be rejected by PostgreSQL index.
+    with db_session.begin_nested():
+        db_session.add(
+            User(
+                full_name="Duplicate Email",
+                email=users["alice"].email.upper(),
+                hashed_password="fake",
+                role=UserRole.EMPLOYEE,
+                organization_id=other_org.id,
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db_session.flush()
+
+
 def test_team_management_rbac_flow(client, admin_headers, manager_headers, alice_headers, users):
-    # Employee cannot add teammates
     assert (
         client.post(
             "/api/v1/users",
@@ -96,7 +136,6 @@ def test_team_management_rbac_flow(client, admin_headers, manager_headers, alice
         == 403
     )
 
-    # Manager cannot add Admin or Manager
     assert (
         client.post(
             "/api/v1/users",
@@ -111,7 +150,6 @@ def test_team_management_rbac_flow(client, admin_headers, manager_headers, alice
         == 403
     )
 
-    # Manager CAN add an Employee
     added_emp = client.post(
         "/api/v1/users",
         headers=manager_headers,
@@ -125,7 +163,6 @@ def test_team_management_rbac_flow(client, admin_headers, manager_headers, alice
     assert added_emp.status_code == 201
     cara_id = added_emp.json()["id"]
 
-    # Admin promotes Cara to manager
     promoted = client.patch(
         f"/api/v1/users/{cara_id}",
         headers=admin_headers,
@@ -134,7 +171,25 @@ def test_team_management_rbac_flow(client, admin_headers, manager_headers, alice
     assert promoted.status_code == 200
     assert promoted.json()["role"] == "manager"
 
-    # Admin cannot remove or demote self
+    # Admin cannot send explicit null on non-nullable fields
+    assert (
+        client.patch(
+            f"/api/v1/users/{cara_id}",
+            headers=admin_headers,
+            json={"full_name": None},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            f"/api/v1/users/{cara_id}",
+            headers=admin_headers,
+            json={"is_active": None},
+        ).status_code
+        == 422
+    )
+
+    # Admin cannot remove, demote, or deactivate self
     assert client.delete(f"/api/v1/users/{users['admin'].id}", headers=admin_headers).status_code == 400
     assert (
         client.patch(
@@ -144,6 +199,13 @@ def test_team_management_rbac_flow(client, admin_headers, manager_headers, alice
         ).status_code
         == 400
     )
+    assert (
+        client.patch(
+            f"/api/v1/users/{users['admin'].id}",
+            headers=admin_headers,
+            json={"is_active": False},
+        ).status_code
+        == 400
+    )
 
-    # Admin removes Cara
     assert client.delete(f"/api/v1/users/{cara_id}", headers=admin_headers).status_code == 204

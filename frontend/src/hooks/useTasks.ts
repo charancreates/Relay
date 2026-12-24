@@ -1,8 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../lib/api'
 import type {
-  ProjectDetail,
+  PaginatedResponse,
+  Project,
   Task,
+  TaskActivity,
   TaskCreatePayload,
   TaskFilters,
   TaskStatus,
@@ -13,6 +15,7 @@ function buildTaskQueryString(filters: TaskFilters): string {
   const params = new URLSearchParams()
   if (filters.project_id) params.set('project_id', String(filters.project_id))
   if (filters.status) params.set('status', filters.status)
+  if (filters.priority) params.set('priority', filters.priority)
   if (filters.assignee_id === 'unassigned') {
     params.set('unassigned', 'true')
   } else if (filters.assignee_id) {
@@ -21,6 +24,8 @@ function buildTaskQueryString(filters: TaskFilters): string {
   if (filters.search?.trim()) params.set('search', filters.search.trim())
   if (filters.sort_by) params.set('sort_by', filters.sort_by)
   if (filters.sort_order) params.set('sort_order', filters.sort_order)
+  if (filters.limit) params.set('limit', String(filters.limit))
+  if (filters.offset !== undefined) params.set('offset', String(filters.offset))
 
   const str = params.toString()
   return str ? `?${str}` : ''
@@ -29,8 +34,18 @@ function buildTaskQueryString(filters: TaskFilters): string {
 export function useTasks(filters: TaskFilters) {
   return useQuery({
     queryKey: ['tasks', filters],
-    queryFn: () => apiRequest<Task[]>(`/tasks${buildTaskQueryString(filters)}`),
+    queryFn: () =>
+      apiRequest<PaginatedResponse<Task>>(`/tasks${buildTaskQueryString(filters)}`),
     enabled: filters.project_id === undefined || Number.isFinite(filters.project_id),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useTaskActivity(taskId: number | null) {
+  return useQuery({
+    queryKey: ['task-activity', taskId],
+    queryFn: () => apiRequest<TaskActivity[]>(`/tasks/${taskId}/activity`),
+    enabled: taskId !== null && Number.isFinite(taskId),
   })
 }
 
@@ -53,9 +68,11 @@ export function useUpdateTask(projectId: number) {
   return useMutation({
     mutationFn: ({ taskId, payload }: { taskId: number; payload: TaskUpdatePayload }) =>
       apiRequest<Task>(`/tasks/${taskId}`, { method: 'PATCH', body: payload }),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['task-activity', variables.taskId] })
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
@@ -80,8 +97,8 @@ interface UpdateTaskStatusInput {
 }
 
 interface OptimisticContext {
-  previousTasks: Array<[readonly unknown[], Task[] | undefined]>
-  previousProject: ProjectDetail | undefined
+  previousTasks: Array<[readonly unknown[], PaginatedResponse<Task> | undefined]>
+  previousProject: Project | undefined
 }
 
 export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: string) => void) {
@@ -94,28 +111,47 @@ export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: st
         body: { status },
       }),
     onMutate: async ({ taskId, status }) => {
-      // Cancel outgoing refetches so they don't overwrite our optimistic update.
       await queryClient.cancelQueries({ queryKey: ['tasks'] })
       await queryClient.cancelQueries({ queryKey: ['project', projectId] })
 
-      const previousTasks = queryClient.getQueriesData<Task[]>({ queryKey: ['tasks'] })
-      const previousProject = queryClient.getQueryData<ProjectDetail>(['project', projectId])
+      const previousTasks = queryClient.getQueriesData<PaginatedResponse<Task>>({
+        queryKey: ['tasks'],
+      })
+      const previousProject = queryClient.getQueryData<Project>(['project', projectId])
 
-      queryClient.setQueriesData<Task[]>({ queryKey: ['tasks'] }, (old) =>
-        old?.map((task) => (task.id === taskId ? { ...task, status } : task)),
-      )
+      let oldStatus: TaskStatus | null = null
 
-      if (previousProject) {
-        const nextTasks = previousProject.tasks.map((task) =>
-          task.id === taskId ? { ...task, status } : task,
-        )
-        const nextCounts = { todo: 0, in_progress: 0, done: 0 }
-        for (const task of nextTasks) {
-          nextCounts[task.status] += 1
+      // Only update queries scoped to this project, and drop tasks that no longer
+      // match an active status filter to avoid ghost cards snapping away later.
+      for (const [key, data] of previousTasks) {
+        if (!data) continue
+        const filters = (key[1] ?? {}) as TaskFilters
+        if (filters.project_id !== undefined && filters.project_id !== projectId) continue
+
+        const existing = data.items.find((t) => t.id === taskId)
+        if (!existing) continue
+        oldStatus = existing.status
+
+        if (filters.status && filters.status !== status) {
+          queryClient.setQueryData<PaginatedResponse<Task>>(key, {
+            ...data,
+            items: data.items.filter((t) => t.id !== taskId),
+            total: Math.max(0, data.total - 1),
+          })
+        } else {
+          queryClient.setQueryData<PaginatedResponse<Task>>(key, {
+            ...data,
+            items: data.items.map((t) => (t.id === taskId ? { ...t, status } : t)),
+          })
         }
-        queryClient.setQueryData<ProjectDetail>(['project', projectId], {
+      }
+
+      if (previousProject && oldStatus && oldStatus !== status) {
+        const nextCounts = { ...previousProject.status_counts }
+        nextCounts[oldStatus] = Math.max(0, (nextCounts[oldStatus] ?? 0) - 1)
+        nextCounts[status] = (nextCounts[status] ?? 0) + 1
+        queryClient.setQueryData<Project>(['project', projectId], {
           ...previousProject,
-          tasks: nextTasks,
           status_counts: nextCounts,
         })
       }
@@ -123,7 +159,6 @@ export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: st
       return { previousTasks, previousProject }
     },
     onError: (err, _variables, context) => {
-      // Roll back to snapshot on 403 or network error.
       if (context) {
         for (const [key, data] of context.previousTasks) {
           queryClient.setQueryData(key, data)
@@ -134,9 +169,11 @@ export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: st
       }
       onErrorMessage?.(err.message || 'Could not update task status')
     },
-    onSettled: () => {
+    onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['task-activity', variables.taskId] })
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })

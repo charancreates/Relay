@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -37,14 +38,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(Boolean(token))
 
+  // Tracks the token whose user object is already verified (prevents a
+  // redundant /auth/me fetch & full-screen spinner flash right after login/register).
+  const hydratedTokenRef = useRef<string | null>(null)
+
   const logout = useCallback(() => {
     try {
       localStorage.removeItem(TOKEN_STORAGE_KEY)
     } catch {
       // ignore storage errors
     }
+    hydratedTokenRef.current = null
     setToken(null)
     setUser(null)
+    setIsLoading(false)
     queryClient.clear()
   }, [queryClient])
 
@@ -55,6 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!token) {
+      hydratedTokenRef.current = null
+      setIsLoading(false)
+      return
+    }
+
+    if (hydratedTokenRef.current === token) {
       setIsLoading(false)
       return
     }
@@ -63,7 +76,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true)
     apiRequest<User>('/auth/me')
       .then((me) => {
-        if (!cancelled) setUser(me)
+        if (!cancelled) {
+          hydratedTokenRef.current = token
+          setUser(me)
+        }
       })
       .catch(() => {
         if (!cancelled) logout()
@@ -85,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // ignore storage errors
       }
       queryClient.clear()
+      hydratedTokenRef.current = data.access_token
       setToken(data.access_token)
       setUser(data.user)
       setIsLoading(false)

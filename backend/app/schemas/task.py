@@ -1,28 +1,36 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.enums import TaskPriority, TaskStatus
+from app.models.enums import TaskActivityAction, TaskPriority, TaskStatus
+from app.schemas.common import TaskTitleStr
 from app.schemas.user import UserSummary
 
 
 class TaskCreate(BaseModel):
-    title: str = Field(..., min_length=2, max_length=200)
-    description: str | None = None
+    title: TaskTitleStr
+    description: str | None = Field(default=None, max_length=5000)
     status: TaskStatus = TaskStatus.TODO
     priority: TaskPriority = TaskPriority.MEDIUM
     due_date: date | None = None
-    project_id: int
-    assignee_id: int | None = None
+    project_id: int = Field(..., ge=1)
+    assignee_id: int | None = Field(default=None, ge=1)
 
 
 class TaskUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=2, max_length=200)
-    description: str | None = None
+    title: TaskTitleStr | None = None
+    description: str | None = Field(default=None, max_length=5000)
     status: TaskStatus | None = None
     priority: TaskPriority | None = None
     due_date: date | None = None
-    assignee_id: int | None = None
+    assignee_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("title", "status", "priority", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Field cannot be null")
+        return value
 
 
 class TaskStatusUpdate(BaseModel):
@@ -43,3 +51,16 @@ class TaskResponse(BaseModel):
     assignee: UserSummary | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class TaskActivityResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    task_id: int
+    action: TaskActivityAction
+    field_name: str | None
+    old_value: str | None
+    new_value: str | None
+    actor: UserSummary | None = None
+    created_at: datetime

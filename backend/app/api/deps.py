@@ -1,10 +1,11 @@
 from collections.abc import Iterable
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.enums import UserRole
@@ -18,33 +19,24 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
     if credentials is None or credentials.scheme.lower() != "bearer":
-        raise credentials_exception
+        raise UnauthorizedError("Could not validate credentials")
 
     try:
         payload = decode_access_token(credentials.credentials)
         subject = payload.get("sub")
         user_id = int(subject) if subject is not None else None
     except (jwt.PyJWTError, ValueError, TypeError):
-        raise credentials_exception from None
+        raise UnauthorizedError("Could not validate credentials") from None
 
     if user_id is None:
-        raise credentials_exception
+        raise UnauthorizedError("Could not validate credentials")
 
     user = UserRepository(db).get_by_id(user_id)
     if user is None:
-        raise credentials_exception
+        raise UnauthorizedError("Could not validate credentials")
     if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is inactive",
-        )
+        raise ForbiddenError("User account is inactive")
     return user
 
 
@@ -56,13 +48,9 @@ class RoleChecker:
 
     def __call__(self, current_user: User = Depends(get_current_user)) -> User:
         if current_user.role not in self.allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions for this action",
-            )
+            raise ForbiddenError("Insufficient permissions for this action")
         return current_user
 
 
 require_admin = RoleChecker([UserRole.ADMIN])
 require_manager_or_admin = RoleChecker([UserRole.ADMIN, UserRole.MANAGER])
-require_any_role = RoleChecker([UserRole.ADMIN, UserRole.MANAGER, UserRole.EMPLOYEE])

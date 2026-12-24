@@ -1,6 +1,16 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Enum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -16,6 +26,14 @@ if TYPE_CHECKING:
 class Project(TimestampMixin, Base):
     __tablename__ = "projects"
     __table_args__ = (
+        UniqueConstraint("id", "organization_id", name="uq_projects_id_org"),
+        ForeignKeyConstraint(
+            ["owner_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            name="fk_projects_owner_org",
+            ondelete="SET NULL (owner_id)",
+        ),
+        CheckConstraint("char_length(btrim(name)) >= 2", name="ck_projects_name_len"),
         Index("ix_projects_owner_status", "owner_id", "status"),
         Index("ix_projects_org_status", "organization_id", "status"),
     )
@@ -32,11 +50,7 @@ class Project(TimestampMixin, Base):
         nullable=False,
         server_default=ProjectStatus.ACTIVE.value,
     )
-    owner_id: Mapped[int | None] = mapped_column(
-        Integer,
-        ForeignKey("users.id", ondelete="SET NULL"),
-        nullable=True,
-    )
+    owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     organization_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("organizations.id", ondelete="CASCADE"),
@@ -51,10 +65,14 @@ class Project(TimestampMixin, Base):
     owner: Mapped["User | None"] = relationship(
         "User",
         back_populates="owned_projects",
+        foreign_keys=[owner_id, organization_id],
+        overlaps="organization,projects",
     )
     tasks: Mapped[list["Task"]] = relationship(
         "Task",
         back_populates="project",
+        foreign_keys="[Task.project_id, Task.organization_id]",
         cascade="all, delete-orphan",
         passive_deletes=True,
+        overlaps="assigned_tasks,assignee",
     )

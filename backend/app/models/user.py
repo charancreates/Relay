@@ -1,6 +1,18 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String, true
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -15,6 +27,11 @@ if TYPE_CHECKING:
 
 class User(TimestampMixin, Base):
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("id", "organization_id", name="uq_users_id_org"),
+        CheckConstraint("char_length(btrim(full_name)) >= 2", name="ck_users_full_name_len"),
+        Index("uq_users_email_lower", text("lower(email)"), unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -44,8 +61,12 @@ class User(TimestampMixin, Base):
     owned_projects: Mapped[list["Project"]] = relationship(
         "Project",
         back_populates="owner",
+        foreign_keys="[Project.owner_id, Project.organization_id]",
+        overlaps="organization,projects",
     )
     assigned_tasks: Mapped[list["Task"]] = relationship(
         "Task",
         back_populates="assignee",
+        foreign_keys="[Task.assignee_id, Task.organization_id]",
+        overlaps="project,tasks",
     )

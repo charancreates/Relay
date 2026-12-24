@@ -1,5 +1,12 @@
-import { Calendar, Lock, Pencil, Trash2 } from 'lucide-react'
-import { formatDate, getInitials, TASK_STATUSES, TASK_STATUS_LABELS } from '../lib/format'
+import { AlertCircle, Calendar, Lock, Pencil, Trash2 } from 'lucide-react'
+import {
+  formatDate,
+  getInitials,
+  isTaskDueSoon,
+  isTaskOverdue,
+  TASK_STATUS_LABELS,
+  TASK_STATUSES,
+} from '../lib/format'
 import type { Task, TaskStatus } from '../types/api'
 import { PriorityBadge, TaskStatusBadge } from './Badges'
 
@@ -8,6 +15,7 @@ interface TaskTableProps {
   canManageTasks: boolean
   currentUserId: number
   onStatusChange: (taskId: number, status: TaskStatus) => void
+  onSelect: (task: Task) => void
   onEdit: (task: Task) => void
   onDelete: (task: Task) => void
 }
@@ -17,6 +25,7 @@ export function TaskTable({
   canManageTasks,
   currentUserId,
   onStatusChange,
+  onSelect,
   onEdit,
   onDelete,
 }: TaskTableProps) {
@@ -37,8 +46,14 @@ export function TaskTable({
           <tbody className="divide-y divide-slate-100">
             {tasks.map((task) => {
               const canChangeStatus = canManageTasks || task.assignee_id === currentUserId
+              const overdue = isTaskOverdue(task)
+              const dueSoon = isTaskDueSoon(task)
               return (
-                <tr key={task.id} className="transition-colors hover:bg-slate-50/60">
+                <tr
+                  key={task.id}
+                  onClick={() => onSelect(task)}
+                  className="cursor-pointer transition-colors hover:bg-indigo-50/40"
+                >
                   <td className="max-w-sm px-5 py-3.5">
                     <p className="font-medium text-slate-900">{task.title}</p>
                     {task.description && (
@@ -47,7 +62,10 @@ export function TaskTable({
                       </p>
                     )}
                   </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
+                  <td
+                    className="px-4 py-3.5 whitespace-nowrap"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {canChangeStatus ? (
                       <select
                         aria-label={`Status for ${task.title}`}
@@ -86,14 +104,25 @@ export function TaskTable({
                       <span className="text-xs text-slate-400 italic">Unassigned</span>
                     )}
                   </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap text-slate-600">
-                    <span className="inline-flex items-center gap-1.5 text-xs">
-                      <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                        overdue ? 'text-rose-600' : dueSoon ? 'text-amber-600' : 'text-slate-600'
+                      }`}
+                    >
+                      {overdue ? (
+                        <AlertCircle className="h-3.5 w-3.5" />
+                      ) : (
+                        <Calendar className="h-3.5 w-3.5 opacity-70" />
+                      )}
                       {formatDate(task.due_date)}
                     </span>
                   </td>
                   {canManageTasks && (
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <td
+                      className="px-4 py-3.5 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"

@@ -1,15 +1,28 @@
-from app.models.enums import ProjectStatus, TaskPriority, TaskStatus, UserRole
+from app.models.enums import (
+    ProjectStatus,
+    SortOrder,
+    TaskActivityAction,
+    TaskPriority,
+    TaskSortBy,
+    TaskStatus,
+    UserRole,
+)
 from app.models.organization import Organization
 from app.models.project import Project
 from app.models.task import Task
+from app.models.task_activity import TaskActivity
 from app.models.user import User
 
 __all__ = [
     "Organization",
     "Project",
     "ProjectStatus",
+    "SortOrder",
     "Task",
+    "TaskActivity",
+    "TaskActivityAction",
     "TaskPriority",
+    "TaskSortBy",
     "TaskStatus",
     "User",
     "UserRole",
