@@ -1,23 +1,29 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_admin, require_manager_or_admin
 from app.db.session import get_db
 from app.models.user import User
+from app.schemas.common import PaginatedResponse
 from app.schemas.user import TeamMemberCreate, TeamMemberResponse, TeamMemberUpdate
 from app.services.team_service import TeamService
 
 router = APIRouter()
 
 
-@router.get("", response_model=list[TeamMemberResponse])
+@router.get("", response_model=PaginatedResponse[TeamMemberResponse])
 def list_users(
+    active_only: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> list[User]:
+) -> PaginatedResponse[TeamMemberResponse]:
     return TeamService(db).list_members(
         organization_id=current_user.organization_id,
-        active_only=False,
+        active_only=active_only,
+        limit=limit,
+        offset=offset,
     )
 
 

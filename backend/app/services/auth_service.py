@@ -1,10 +1,17 @@
 import re
 import secrets
 
-from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.exceptions import ConflictError, ForbiddenError, UnauthorizedError
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    verify_dummy_password,
+    verify_password,
+)
+from app.db.uow import transaction
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
@@ -17,6 +24,7 @@ def _slugify(value: str) -> str:
 
 class AuthService:
     def __init__(self, db: Session) -> None:
+        self.db = db
         self.users = UserRepository(db)
 
     def _generate_unique_slug(self, name: str) -> str:
@@ -29,41 +37,46 @@ class AuthService:
     def register(self, payload: UserRegisterRequest) -> User:
         normalized_email = payload.email.strip().lower()
         if self.users.get_by_email(normalized_email) is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with this email already exists",
-            )
+            raise ConflictError("An account with this email already exists")
 
-        org_name = payload.organization_name.strip()
-        if len(org_name) < 2:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Organization name must be at least 2 characters",
-            )
+        hashed = hash_password(payload.password)
+        for attempt in range(3):
+            slug = self._generate_unique_slug(payload.organization_name)
+            try:
+                with transaction(self.db):
+                    user = self.users.create_organization_with_admin(
+                        organization_name=payload.organization_name,
+                        organization_slug=slug,
+                        full_name=payload.full_name,
+                        email=normalized_email,
+                        hashed_password=hashed,
+                    )
+                return self._reload_user(user.id)
+            except IntegrityError as exc:
+                # Re-check email first so duplicate email races return a clear 409.
+                if self.users.get_by_email(normalized_email) is not None:
+                    raise ConflictError("An account with this email already exists") from exc
+                if attempt == 2:
+                    raise ConflictError("Could not register workspace due to a conflict") from exc
 
-        slug = self._generate_unique_slug(org_name)
-        return self.users.create_organization_with_admin(
-            organization_name=org_name,
-            organization_slug=slug,
-            full_name=payload.full_name.strip(),
-            email=normalized_email,
-            hashed_password=hash_password(payload.password),
-        )
+        raise ConflictError("Could not register workspace due to a conflict")
 
     def authenticate(self, payload: UserLoginRequest) -> User:
         normalized_email = payload.email.strip().lower()
         user = self.users.get_by_email(normalized_email)
-        if user is None or not verify_password(payload.password, user.hashed_password):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+        if user is None:
+            verify_dummy_password(payload.password)
+            raise UnauthorizedError("Invalid email or password")
+        if not verify_password(payload.password, user.hashed_password):
+            raise UnauthorizedError("Invalid email or password")
         if not user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="User account is inactive",
-            )
+            raise ForbiddenError("User account is inactive")
+        return user
+
+    def _reload_user(self, user_id: int) -> User:
+        user = self.users.get_by_id(user_id)
+        if user is None:
+            raise UnauthorizedError("User not found")
         return user
 
     def build_token_response(self, user: User) -> TokenResponse:

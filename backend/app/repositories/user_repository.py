@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import UserRole
@@ -23,18 +23,35 @@ class UserRepository:
         return self.db.scalar(stmt)
 
     def get_by_email(self, email: str) -> User | None:
-        stmt = select(User).where(User.email == email).options(joinedload(User.organization))
-        return self.db.scalar(stmt)
-
-    def list_in_org(self, organization_id: int, *, active_only: bool = True) -> list[User]:
+        normalized = email.strip().lower()
         stmt = (
             select(User)
-            .where(User.organization_id == organization_id)
-            .order_by(User.full_name.asc(), User.id.asc())
+            .where(func.lower(User.email) == normalized)
+            .options(joinedload(User.organization))
         )
+        return self.db.scalar(stmt)
+
+    def list_in_org(
+        self,
+        organization_id: int,
+        *,
+        active_only: bool = True,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> tuple[list[User], int]:
+        base_stmt = select(User).where(User.organization_id == organization_id)
         if active_only:
-            stmt = stmt.where(User.is_active.is_(True))
-        return list(self.db.scalars(stmt).all())
+            base_stmt = base_stmt.where(User.is_active.is_(True))
+
+        count_stmt = select(func.count()).select_from(base_stmt.subquery())
+        total = int(self.db.scalar(count_stmt) or 0)
+
+        items_stmt = (
+            base_stmt.order_by(User.full_name.asc(), User.id.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(self.db.scalars(items_stmt).all()), total
 
     def get_org_by_slug(self, slug: str) -> Organization | None:
         return self.db.scalar(select(Organization).where(Organization.slug == slug))
@@ -61,8 +78,9 @@ class UserRepository:
             organization_id=org.id,
         )
         self.db.add(user)
-        self.db.commit()
-        return self.get_by_id(user.id)  # type: ignore[return-value]
+        self.db.flush()
+        user.organization = org
+        return user
 
     def create(
         self,
@@ -83,16 +101,16 @@ class UserRepository:
             organization_id=organization_id,
         )
         self.db.add(user)
-        self.db.commit()
-        return self.get_by_id(user.id)  # type: ignore[return-value]
+        self.db.flush()
+        return user
 
-    def update(self, user: User, changes: dict) -> User:
+    def update(self, user: User, changes: dict[str, object]) -> User:
         for field, value in changes.items():
             setattr(user, field, value)
         self.db.add(user)
-        self.db.commit()
-        return self.get_by_id(user.id)  # type: ignore[return-value]
+        self.db.flush()
+        return user
 
     def delete(self, user: User) -> None:
         self.db.delete(user)
-        self.db.commit()
+        self.db.flush()

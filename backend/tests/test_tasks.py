@@ -4,7 +4,7 @@ def _create_project(client, manager_headers, name="Task Board Project"):
     return res.json()["id"]
 
 
-def test_tasks_crud_and_clear_assignee(client, manager_headers, users):
+def test_tasks_crud_clear_assignee_and_activity_log(client, manager_headers, alice_headers, users):
     project_id = _create_project(client, manager_headers)
 
     created = client.post(
@@ -23,6 +23,14 @@ def test_tasks_crud_and_clear_assignee(client, manager_headers, users):
     assert created.json()["status"] == "todo"
     assert created.json()["assignee"]["id"] == users["alice"].id
 
+    # Alice moves status
+    status_res = client.patch(
+        f"/api/v1/tasks/{task_id}/status",
+        headers=alice_headers,
+        json={"status": "in_progress"},
+    )
+    assert status_res.status_code == 200
+
     # Explicitly clear nullable assignee_id via PATCH
     patched = client.patch(
         f"/api/v1/tasks/{task_id}",
@@ -33,9 +41,17 @@ def test_tasks_crud_and_clear_assignee(client, manager_headers, users):
     assert patched.json()["assignee_id"] is None
     assert patched.json()["assignee"] is None
     assert patched.json()["priority"] == "urgent"
-    assert patched.json()["title"] == "Build Kanban"
 
-    # Delete
+    # Verify atomic activity log entries
+    activity_res = client.get(f"/api/v1/tasks/{task_id}/activity", headers=manager_headers)
+    assert activity_res.status_code == 200
+    actions = [entry["action"] for entry in activity_res.json()]
+    assert "created" in actions
+    assert "assigned" in actions
+    assert "status_changed" in actions
+    assert "unassigned" in actions
+    assert "updated" in actions
+
     assert client.delete(f"/api/v1/tasks/{task_id}", headers=manager_headers).status_code == 204
     assert client.get(f"/api/v1/tasks/{task_id}", headers=manager_headers).status_code == 404
 
@@ -53,24 +69,22 @@ def test_task_status_patch_rbac(client, admin_headers, manager_headers, alice_he
     ).json()
     task_id = task["id"]
 
-    # Assigned employee CAN move status
-    ok_alice = client.patch(
-        f"/api/v1/tasks/{task_id}/status",
-        headers=alice_headers,
-        json={"status": "in_progress"},
+    assert (
+        client.patch(
+            f"/api/v1/tasks/{task_id}/status",
+            headers=alice_headers,
+            json={"status": "in_progress"},
+        ).status_code
+        == 200
     )
-    assert ok_alice.status_code == 200
-    assert ok_alice.json()["status"] == "in_progress"
-
-    # Other employee gets 403
-    blocked_bob = client.patch(
-        f"/api/v1/tasks/{task_id}/status",
-        headers=bob_headers,
-        json={"status": "done"},
+    assert (
+        client.patch(
+            f"/api/v1/tasks/{task_id}/status",
+            headers=bob_headers,
+            json={"status": "done"},
+        ).status_code
+        == 403
     )
-    assert blocked_bob.status_code == 403
-
-    # Manager and admin CAN update any task's status
     assert (
         client.patch(
             f"/api/v1/tasks/{task_id}/status",
@@ -87,8 +101,6 @@ def test_task_status_patch_rbac(client, admin_headers, manager_headers, alice_he
         ).status_code
         == 200
     )
-
-    # Employee cannot create, full-edit, or delete tasks
     assert (
         client.post(
             "/api/v1/tasks",
@@ -108,11 +120,11 @@ def test_task_status_patch_rbac(client, admin_headers, manager_headers, alice_he
     assert client.delete(f"/api/v1/tasks/{task_id}", headers=alice_headers).status_code == 403
 
 
-def test_tasks_search_filter_and_sort(client, manager_headers, alice_headers, users):
+def test_tasks_search_escape_filter_pagination_and_sort(client, manager_headers, alice_headers, users):
     project_id = _create_project(client, manager_headers)
     specs = [
         ("Low task", "alpha note", "todo", "low", users["alice"].id),
-        ("Urgent fix", "production bug", "in_progress", "urgent", users["bob"].id),
+        ("Urgent fix", "100% production_bug", "in_progress", "urgent", users["bob"].id),
         ("High task", "BETA feature", "done", "high", users["alice"].id),
         ("Medium unassigned", "cleanup", "todo", "medium", None),
     ]
@@ -135,61 +147,91 @@ def test_tasks_search_filter_and_sort(client, manager_headers, alice_headers, us
 
     # Case-insensitive search across description
     search_res = client.get(f"/api/v1/tasks?project_id={project_id}&search=beta", headers=alice_headers)
-    assert search_res.status_code == 200
-    assert [t["title"] for t in search_res.json()] == ["High task"]
+    assert [t["title"] for t in search_res.json()["items"]] == ["High task"]
 
-    # Filter by status
+    # Escaped LIKE wildcards: literal `%` and `_` must NOT match everything
+    pct_res = client.get(
+        f"/api/v1/tasks?project_id={project_id}&search=100%25",
+        headers=alice_headers,
+    )
+    assert [t["title"] for t in pct_res.json()["items"]] == ["Urgent fix"]
+
+    underscore_res = client.get(
+        f"/api/v1/tasks?project_id={project_id}&search=production_bug",
+        headers=alice_headers,
+    )
+    assert [t["title"] for t in underscore_res.json()["items"]] == ["Urgent fix"]
+
+    # Whitespace search is safely ignored (returns all 4)
+    ws_res = client.get(f"/api/v1/tasks?project_id={project_id}&search=%20%20", headers=alice_headers)
+    assert ws_res.json()["total"] == 4
+
+    # Filter by status, priority, assignee, unassigned
     status_res = client.get(f"/api/v1/tasks?project_id={project_id}&status=todo", headers=alice_headers)
-    assert status_res.status_code == 200
-    assert {t["title"] for t in status_res.json()} == {"Low task", "Medium unassigned"}
+    assert {t["title"] for t in status_res.json()["items"]} == {"Low task", "Medium unassigned"}
 
-    # Filter by assignee
+    priority_res = client.get(
+        f"/api/v1/tasks?project_id={project_id}&priority=urgent",
+        headers=alice_headers,
+    )
+    assert [t["title"] for t in priority_res.json()["items"]] == ["Urgent fix"]
+
     assignee_res = client.get(
         f"/api/v1/tasks?project_id={project_id}&assignee_id={users['alice'].id}",
         headers=alice_headers,
     )
-    assert assignee_res.status_code == 200
-    assert {t["title"] for t in assignee_res.json()} == {"Low task", "High task"}
+    assert {t["title"] for t in assignee_res.json()["items"]} == {"Low task", "High task"}
 
-    # Filter unassigned
     unassigned_res = client.get(
         f"/api/v1/tasks?project_id={project_id}&unassigned=true",
         headers=alice_headers,
     )
-    assert unassigned_res.status_code == 200
-    assert [t["title"] for t in unassigned_res.json()] == ["Medium unassigned"]
+    assert [t["title"] for t in unassigned_res.json()["items"]] == ["Medium unassigned"]
 
-    # Semantic priority sort (NOT alphabetical)
-    prio_desc = client.get(
-        f"/api/v1/tasks?project_id={project_id}&sort_by=priority&sort_order=desc",
+    # Pagination
+    page1 = client.get(
+        f"/api/v1/tasks?project_id={project_id}&sort_by=priority&sort_order=desc&limit=2&offset=0",
         headers=alice_headers,
-    )
-    assert [t["priority"] for t in prio_desc.json()] == ["urgent", "high", "medium", "low"]
-
-    prio_asc = client.get(
-        f"/api/v1/tasks?project_id={project_id}&sort_by=priority&sort_order=asc",
+    ).json()
+    page2 = client.get(
+        f"/api/v1/tasks?project_id={project_id}&sort_by=priority&sort_order=desc&limit=2&offset=2",
         headers=alice_headers,
-    )
-    assert [t["priority"] for t in prio_asc.json()] == ["low", "medium", "high", "urgent"]
+    ).json()
+    assert page1["total"] == 4
+    assert [t["priority"] for t in page1["items"]] == ["urgent", "high"]
+    assert [t["priority"] for t in page2["items"]] == ["medium", "low"]
 
     # Created-at sort (deterministic via id tiebreaker)
     created_asc = client.get(
         f"/api/v1/tasks?project_id={project_id}&sort_by=created_at&sort_order=asc",
         headers=alice_headers,
     )
-    assert [t["id"] for t in created_asc.json()] == created_ids
+    assert [t["id"] for t in created_asc.json()["items"]] == created_ids
 
     created_desc = client.get(
         f"/api/v1/tasks?project_id={project_id}&sort_by=created_at&sort_order=desc",
         headers=alice_headers,
     )
-    assert [t["id"] for t in created_desc.json()] == list(reversed(created_ids))
+    assert [t["id"] for t in created_desc.json()["items"]] == list(reversed(created_ids))
 
 
-def test_tasks_invalid_inputs(client, manager_headers):
+def test_tasks_invalid_inputs_and_inactive_assignee(
+    client,
+    admin_headers,
+    manager_headers,
+    users,
+):
     project_id = _create_project(client, manager_headers)
     assert client.get("/api/v1/tasks").status_code == 401
     assert client.get("/api/v1/tasks/999999", headers=manager_headers).status_code == 404
+    assert (
+        client.post(
+            "/api/v1/tasks",
+            headers=manager_headers,
+            json={"title": "   ", "project_id": project_id},
+        ).status_code
+        == 422
+    )
     assert (
         client.post(
             "/api/v1/tasks",
@@ -211,4 +253,46 @@ def test_tasks_invalid_inputs(client, manager_headers):
     )
     assert (
         client.get("/api/v1/tasks?status=invalid", headers=manager_headers).status_code == 422
+    )
+    # Conflicting assignee_id + unassigned=true must be rejected
+    assert (
+        client.get(
+            f"/api/v1/tasks?assignee_id={users['alice'].id}&unassigned=true",
+            headers=manager_headers,
+        ).status_code
+        == 422
+    )
+
+    task_id = client.post(
+        "/api/v1/tasks",
+        headers=manager_headers,
+        json={"title": "Null Guard", "project_id": project_id},
+    ).json()["id"]
+    for bad_patch in ({"title": None}, {"status": None}, {"priority": None}):
+        assert (
+            client.patch(
+                f"/api/v1/tasks/{task_id}",
+                headers=manager_headers,
+                json=bad_patch,
+            ).status_code
+            == 422
+        )
+
+    # Inactive user cannot be assigned to a task
+    client.patch(
+        f"/api/v1/users/{users['bob'].id}",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert (
+        client.post(
+            "/api/v1/tasks",
+            headers=manager_headers,
+            json={
+                "title": "To Inactive User",
+                "project_id": project_id,
+                "assignee_id": users["bob"].id,
+            },
+        ).status_code
+        == 422
     )

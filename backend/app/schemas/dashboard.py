@@ -1,11 +1,7 @@
 from pydantic import BaseModel
 
-from app.models.enums import TaskStatus, UserRole
-
-
-class StatusCount(BaseModel):
-    status: TaskStatus
-    count: int
+from app.models.enums import UserRole
+from app.schemas.project import ProjectResponse
 
 
 class EmployeeTaskCount(BaseModel):
@@ -13,6 +9,7 @@ class EmployeeTaskCount(BaseModel):
     full_name: str
     email: str
     role: UserRole
+    is_active: bool
     total_tasks: int
     todo: int
     in_progress: int
@@ -23,6 +20,7 @@ class DashboardSummaryResponse(BaseModel):
     total_projects: int
     total_tasks: int
     unassigned_tasks: int
+    overdue_tasks: int
     tasks_by_status: dict[str, int]
-    status_breakdown: list[StatusCount]
     employee_distribution: list[EmployeeTaskCount]
+    recent_projects: list[ProjectResponse]
