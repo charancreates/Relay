@@ -13,6 +13,11 @@ export function Modal({ open, title, description, onClose, children }: ModalProp
   const titleId = useId()
   const previouslyFocusedRef = useRef<HTMLElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!open) return
@@ -29,7 +34,7 @@ export function Modal({ open, title, description, onClose, children }: ModalProp
     }, 0)
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onCloseRef.current()
     }
     window.addEventListener('keydown', handleKey)
 
@@ -39,7 +44,7 @@ export function Modal({ open, title, description, onClose, children }: ModalProp
       document.body.style.overflow = previousOverflow
       previouslyFocusedRef.current?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 

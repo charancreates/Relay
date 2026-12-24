@@ -153,6 +153,7 @@ export function ProjectDetailPage() {
     data: tasksData,
     isLoading: tasksLoading,
     isFetching: tasksFetching,
+    isPlaceholderData: tasksIsPlaceholder,
   } = useTasks(filters)
   const { data: usersData } = useUsers({ activeOnly: true })
   const users = usersData?.items ?? []
@@ -446,10 +447,10 @@ export function ProjectDetailPage() {
           </div>
         </div>
 
-        {/* Non-disruptive subtle loading bar during background refetches */}
-        <div className="h-1 w-full overflow-hidden rounded-full bg-transparent">
-          {tasksFetching && !tasksLoading && (
-            <div className="h-full w-full animate-pulse rounded-full bg-indigo-400/70" />
+        {/* Subtle bar ONLY when switching search/filter/sort — never during Kanban drag */}
+        <div className="h-0.5 w-full overflow-hidden rounded-full bg-transparent">
+          {tasksFetching && tasksIsPlaceholder && (
+            <div className="h-full w-full animate-pulse rounded-full bg-indigo-500/65" />
           )}
         </div>
       </div>
@@ -486,7 +487,7 @@ export function ProjectDetailPage() {
           )}
         </div>
       ) : (
-        <div className={`space-y-4 transition-opacity ${tasksFetching ? 'opacity-75' : 'opacity-100'}`}>
+        <div className="space-y-4">
           {viewMode === 'kanban' ? (
             <KanbanBoard
               tasks={tasks}
