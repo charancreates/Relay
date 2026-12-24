@@ -1,1 +1,250 @@
-# Relay
+# Relay — Project & Task Management
+
+Relay is a multi-tenant Project & Task Management application built with **FastAPI**, **SQLAlchemy 2.0**, **PostgreSQL 16**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **TanStack Query**.
+
+It organizes teams inside isolated workspaces (organizations) with role-based access control (**Admin**, **Manager**, **Employee**), Kanban & Table views, full search/filter/sort/pagination, dashboard analytics, and an atomic task activity audit log.
+
+---
+
+## Features
+
+- **Organizations & Team Management:** Isolated multi-tenant workspaces, self-serve workspace registration (first user becomes Admin), role promotion/demotion, name editing, account deactivation/reactivation, and removal.
+- **Projects:** Create, list (paginated with live status progress bars), filter by status, view details, update, and cascade-delete. Gracefully handles 0-task projects.
+- **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`Todo`, `In Progress`, `Completed`), drag-and-drop Kanban board (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
+- **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
+- **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
+
+---
+
+## Tech Stack
+
+| Layer | Technology | Why |
+|---|---|---|
+| Backend | Python 3.12+ / FastAPI | Async-ready, automatic OpenAPI/Swagger docs, strong Pydantic v2 validation |
+| ORM & Migrations | SQLAlchemy 2.0 + Alembic | Explicit typed mappings, composite tenant FKs, reproducible migrations |
+| Database | PostgreSQL 16 | Enforces composite FKs (`ON DELETE SET NULL (col)`), functional `lower(email)` unique index, CHECK constraints |
+| Auth | PyJWT + `pwdlib[argon2]` | Argon2id password hashing, signed HS256 JWTs with `sub`, `iat`, `exp`, `jti`, timing-safe login verification |
+| Frontend | React 19 + Vite + TypeScript | Fast builds, strict typing, route-level lazy code splitting |
+| Server State | TanStack Query v5 | `keepPreviousData` smooth transitions, scoped optimistic Kanban updates with automatic rollback |
+| UI & DnD | Tailwind CSS v4 + Lucide + `@dnd-kit/core` | Accessible drag-and-drop (pointer, touch, keyboard) and clean responsive layout |
+| Testing | Pytest + FastAPI `TestClient` | Transactional savepoint-isolated integration tests against PostgreSQL |
+
+---
+
+## Quick Start (Local Development)
+
+### 1. Start PostgreSQL
+```bash
+cp .env.example .env
+docker compose up -d db
+```
+
+### 2. Backend Setup
+```bash
+cd backend
+python -m venv .venv
+
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -r requirements-dev.txt
+alembic upgrade head
+python -m app.db.seed
+uvicorn app.main:app --reload
+```
+
+- API base URL: `http://127.0.0.1:8000/api/v1`
+- Interactive Swagger docs: `http://127.0.0.1:8000/docs`
+- OpenAPI JSON: `http://127.0.0.1:8000/api/v1/openapi.json`
+
+### 3. Frontend Setup
+```bash
+cd frontend
+npm install
+
+# Optional: enable quick-fill demo account buttons on /login
+echo "VITE_ENABLE_DEMO_ACCOUNTS=true" > .env.local
+
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` requests to `http://127.0.0.1:8000`.
+
+### Seeded Local Accounts
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@relay.dev` | `Admin123!` |
+| Manager | `manager@relay.dev` | `Manager123!` |
+| Employee | `alice@relay.dev` | `Employee123!` |
+| Employee | `bob@relay.dev` | `Employee123!` |
+
+---
+
+## Production Docker Deployment
+
+```bash
+# Ensure .env contains a strong random SECRET_KEY (>= 32 chars)
+# Generate with: openssl rand -hex 32
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+- Runs `alembic upgrade head` automatically before starting Uvicorn as a non-root user.
+- Builds the React SPA into Nginx with gzip compression, basic security headers, SPA fallback, and `/api/` reverse proxy.
+
+---
+
+## Architecture & Design Decisions
+
+```text
+backend/app/
+  core/          # Settings (fail-fast prod SECRET_KEY), security, domain exceptions, request-ID logging
+  db/            # SQLAlchemy Base, SessionLocal, Unit of Work transaction(), idempotent seed
+  models/        # ORM entities (Organization, User, Project, Task, TaskActivity) + enums/mixins
+  schemas/       # Pydantic v2 contracts, trimmed string constraints, PaginatedResponse[T]
+  repositories/  # Pure persistence queries (flush only, never commit; escaped LIKE; pagination)
+  services/      # Business rules, RBAC guards, transaction boundaries, atomic activity recording
+  api/v1/        # Thin FastAPI routers + RoleChecker OOP dependency
+
+frontend/src/
+  lib/           # API client (structured error parsing), auth hydration fix, toast, format/CSV helpers
+  hooks/         # TanStack Query hooks (keepPreviousData, scoped optimistic updates) + debounce hook
+  components/    # Layout, Badges, accessible Modal/ConfirmModal, ErrorBoundary, KanbanBoard, TaskTable, TaskDetailDrawer
+  pages/         # Lazy-loaded route pages (Dashboard, Projects, ProjectDetail, Team, Login, Register)
+```
+
+### Key Engineering Decisions & Trade-offs
+1. **Unit of Work (`app/db/uow.py`):** Repositories only `add`/`flush`/`delete` — services own `commit()`/`rollback()`. This guarantees task mutations and their `TaskActivity` audit log entries commit atomically in a single transaction.
+2. **Database-Enforced Multi-Tenancy:** Both `projects` and `tasks` carry `organization_id` and composite foreign keys referencing `(id, organization_id)` with PostgreSQL 15+ column-list `ON DELETE SET NULL (assignee_id)` / `ON DELETE SET NULL (owner_id)`. Even a bug in Python cannot link a task to another organization's project or assignee.
+3. **Domain Exceptions + Structured Error Envelope:** Services raise transport-agnostic `DomainError` subclasses (`NotFoundError`, `ConflictError`, `ForbiddenError`, `ValidationError`), mapped centrally in `app/main.py` to `{ "detail": ..., "error": { "code", "message", "request_id" } }` with `X-Request-ID` headers.
+4. **Bearer JWT vs. HttpOnly Cookies (Trade-off):** Relay uses Bearer JWTs so Postman, `curl`, and Swagger UI work seamlessly out of the box. Production deployments should keep `SECRET_KEY` strong (enforced at startup) and note that moving to `HttpOnly; SameSite=Lax; Secure` cookies + CSRF tokens further mitigates XSS token theft in browser-only deployments.
+5. **UI Label Alignment:** Internal enum uses `done` while the UI renders **Completed** to match product requirements cleanly (`Todo`, `In Progress`, `Completed`).
+
+### Role-Based Access Control (RBAC)
+| Action | Employee | Manager | Admin |
+|---|:---:|:---:|:---:|
+| View dashboard, projects, tasks, activity, team | Yes | Yes | Yes |
+| Move status of own assigned task | Yes | Yes | Yes |
+| Move status of any task in org | No (`403`) | Yes | Yes |
+| Create / edit projects & tasks, delete tasks | No (`403`) | Yes | Yes |
+| Delete projects | No (`403`) | No (`403`) | Yes |
+| Add Employee member | No (`403`) | Yes | Yes |
+| Add Manager / Admin, change roles, deactivate/remove members | No (`403`) | No (`403`) | Yes |
+
+---
+
+## Database Schema (ER Diagram)
+
+```mermaid
+erDiagram
+    ORGANIZATIONS ||--o{ USERS : contains
+    ORGANIZATIONS ||--o{ PROJECTS : owns
+    ORGANIZATIONS ||--o{ TASKS : scopes
+    USERS ||--o{ PROJECTS : owns_optional
+    PROJECTS ||--o{ TASKS : contains
+    USERS ||--o{ TASKS : assigned_optional
+    TASKS ||--o{ TASK_ACTIVITIES : logs
+    USERS ||--o{ TASK_ACTIVITIES : acts_optional
+
+    ORGANIZATIONS {
+        int id PK
+        string name
+        string slug UK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    USERS {
+        int id PK
+        int organization_id FK
+        string full_name
+        string email UK "lower(email) unique index"
+        string hashed_password
+        enum role "admin|manager|employee"
+        bool is_active
+    }
+    PROJECTS {
+        int id PK
+        int organization_id FK
+        int owner_id FK "SET NULL (owner_id)"
+        string name
+        text description
+        enum status "active|completed|archived"
+    }
+    TASKS {
+        int id PK
+        int organization_id FK
+        int project_id FK "CASCADE"
+        int assignee_id FK "SET NULL (assignee_id)"
+        string title
+        text description
+        enum status "todo|in_progress|done"
+        enum priority "low|medium|high|urgent"
+        date due_date
+    }
+    TASK_ACTIVITIES {
+        int id PK
+        int task_id FK "CASCADE"
+        int organization_id FK "CASCADE"
+        int actor_id FK "SET NULL"
+        enum action "created|updated|status_changed|assigned|unassigned"
+        string field_name
+        text old_value
+        text new_value
+        timestamptz created_at
+    }
+```
+
+---
+
+## API Overview (`/api/v1`)
+
+| Method | Endpoint | Auth / Role | Description |
+|---|---|---|---|
+| `GET` | `/health` | Public | DB connectivity check |
+| `POST` | `/auth/register` | Public | Create new organization + founding Admin |
+| `POST` | `/auth/login` | Public | Authenticate & receive JWT |
+| `GET` | `/auth/me` | Any | Current authenticated user profile |
+| `GET` | `/dashboard` | Any | Org KPIs, status counts, overdue count, employee distribution, recent projects |
+| `GET` | `/users` | Any | Paginated org members (`?active_only=true&limit=&offset=`) |
+| `POST` | `/users` | Manager / Admin | Add team member (Managers: Employees only) |
+| `PATCH` | `/users/{id}` | Admin | Update name, role, or `is_active` |
+| `DELETE` | `/users/{id}` | Admin | Remove member (tasks become unassigned) |
+| `GET` | `/projects` | Any | Paginated projects with `status_counts` (`?status=&limit=&offset=`) |
+| `POST` | `/projects` | Manager / Admin | Create project |
+| `GET` | `/projects/{id}` | Any | Lightweight project metadata + `status_counts` |
+| `PATCH` | `/projects/{id}` | Manager / Admin | Partial project update |
+| `DELETE` | `/projects/{id}` | Admin | Delete project (cascades to tasks) |
+| `GET` | `/tasks` | Any | Paginated search/filter/sort (`project_id`, `status`, `priority`, `assignee_id`, `unassigned`, `search`, `sort_by`, `sort_order`, `limit`, `offset`) |
+| `POST` | `/tasks` | Manager / Admin | Create task + initial activity record |
+| `GET` | `/tasks/{id}` | Any | Single task details |
+| `GET` | `/tasks/{id}/activity` | Any | Task audit history (newest first) |
+| `PATCH` | `/tasks/{id}` | Manager / Admin | Partial task update + activity records |
+| `PATCH` | `/tasks/{id}/status` | Assigned / Manager / Admin | Fast status update + activity record |
+| `DELETE` | `/tasks/{id}` | Manager / Admin | Delete task |
+
+---
+
+## Testing & Verification
+
+```bash
+# Backend integration tests (uses savepoint rollback on a sibling *_test database)
+cd backend
+pytest -v
+
+# Verify Alembic migration upgrade / downgrade cycle
+alembic upgrade head
+alembic downgrade -1
+alembic upgrade head
+
+# Frontend typecheck & production build
+cd frontend
+npm run typecheck
+npm run build
+```
+
+---
+
+## Screenshots / Demo
+
+_Add screenshots or a short screen recording covering Login, Dashboard, Projects, Kanban drag-and-drop, Task Detail drawer + Activity log, and Team management before final submission._
