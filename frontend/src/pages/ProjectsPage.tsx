@@ -1,0 +1,210 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, FolderKanban, Loader2, Plus, Trash2 } from 'lucide-react'
+import { ProjectStatusBadge } from '../components/Badges'
+import { Modal } from '../components/Modal'
+import { ProjectFormModal } from '../components/ProjectFormModal'
+import { useCreateProject, useDeleteProject, useProjects } from '../hooks/useProjects'
+import { useUsers } from '../hooks/useUsers'
+import { useAuth } from '../lib/auth'
+import { getInitials, PROJECT_STATUS_LABELS, PROJECT_STATUSES } from '../lib/format'
+import { useToast } from '../lib/toast'
+import type { Project, ProjectStatus } from '../types/api'
+
+export function ProjectsPage() {
+  const { user, isAdmin, isManagerOrAdmin } = useAuth()
+  const { showToast } = useToast()
+
+  const [statusFilter, setStatusFilter] = useState<ProjectStatus | ''>('')
+  const [createOpen, setCreateOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
+
+  const { data: projects, isLoading, error } = useProjects(statusFilter)
+  const { data: users = [] } = useUsers()
+  const createProject = useCreateProject()
+  const deleteProject = useDeleteProject()
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await deleteProject.mutateAsync(deleteTarget.id)
+      showToast(`Deleted "${deleteTarget.name}"`)
+      setDeleteTarget(null)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete project', 'error')
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Projects</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Browse projects, inspect task counts, and open Table or Kanban views.
+          </p>
+        </div>
+        {isManagerOrAdmin && (
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 sm:self-auto"
+          >
+            <Plus className="h-4 w-4" />
+            New Project
+          </button>
+        )}
+      </div>
+
+      {/* Status filter pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('')}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            statusFilter === ''
+              ? 'bg-slate-900 text-white'
+              : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          All
+        </button>
+        {PROJECT_STATUSES.map((status) => (
+          <button
+            key={status}
+            type="button"
+            onClick={() => setStatusFilter(status)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              statusFilter === status
+                ? 'bg-slate-900 text-white'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            {PROJECT_STATUS_LABELS[status]}
+          </button>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="flex min-h-[16rem] items-center justify-center text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
+          Loading projects...
+        </div>
+      ) : error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
+          Could not load projects.
+        </div>
+      ) : !projects || projects.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+          <FolderKanban className="h-10 w-10 text-slate-300" />
+          <h3 className="mt-3 text-base font-semibold text-slate-900">No projects found</h3>
+          <p className="mt-1 max-w-sm text-sm text-slate-500">
+            {statusFilter
+              ? `No projects match the "${PROJECT_STATUS_LABELS[statusFilter]}" status filter.`
+              : 'Get started by creating your first project.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {projects.map((project) => (
+            <article
+              key={project.id}
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:border-indigo-200 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <ProjectStatusBadge status={project.status} />
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(project)}
+                      className="rounded-lg p-1.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 focus:opacity-100"
+                      aria-label={`Delete ${project.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                <Link to={`/projects/${project.id}`} className="mt-3 block">
+                  <h2 className="text-lg font-semibold text-slate-900 group-hover:text-indigo-600">
+                    {project.name}
+                  </h2>
+                  <p className="mt-1.5 line-clamp-2 text-sm text-slate-500">
+                    {project.description || 'No description provided.'}
+                  </p>
+                </Link>
+              </div>
+
+              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                <div className="flex items-center gap-2">
+                  {project.owner ? (
+                    <>
+                      <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-semibold text-indigo-700">
+                        {getInitials(project.owner.full_name)}
+                      </span>
+                      <span className="text-xs font-medium text-slate-600">
+                        {project.owner.full_name}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-xs text-slate-400 italic">No owner</span>
+                  )}
+                </div>
+
+                <Link
+                  to={`/projects/${project.id}`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                >
+                  {project.task_count} {project.task_count === 1 ? 'task' : 'tasks'}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <ProjectFormModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        users={users}
+        defaultOwnerId={user?.id ?? null}
+        isSubmitting={createProject.isPending}
+        onSubmit={async (payload) => {
+          const created = await createProject.mutateAsync(payload)
+          showToast(`Created "${created.name}"`)
+        }}
+      />
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete Project"
+        description="This permanently deletes the project and all of its tasks."
+      >
+        <p className="text-sm text-slate-600">
+          Are you sure you want to delete{' '}
+          <span className="font-semibold text-slate-900">{deleteTarget?.name}</span>?
+        </p>
+        <div className="mt-5 flex justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(null)}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={deleteProject.isPending}
+            onClick={handleConfirmDelete}
+            className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+          >
+            {deleteProject.isPending ? 'Deleting...' : 'Delete Project'}
+          </button>
+        </div>
+      </Modal>
+    </div>
+  )
+}

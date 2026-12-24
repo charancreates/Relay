@@ -21,11 +21,11 @@ class ProjectService:
         self.projects = ProjectRepository(db)
         self.users = UserRepository(db)
 
-    def _validate_owner(self, owner_id: int | None) -> None:
-        if owner_id is not None and self.users.get_by_id(owner_id) is None:
+    def _validate_owner(self, owner_id: int | None, organization_id: int) -> None:
+        if owner_id is not None and self.users.get_by_id_in_org(owner_id, organization_id) is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Owner user {owner_id} not found",
+                detail=f"Owner user {owner_id} not found in organization",
             )
 
     @staticmethod
@@ -42,12 +42,20 @@ class ProjectService:
             updated_at=project.updated_at,
         )
 
-    def list_projects(self, *, status_filter: ProjectStatus | None = None) -> list[ProjectResponse]:
-        rows = self.projects.list_with_task_counts(status=status_filter)
+    def list_projects(
+        self,
+        *,
+        organization_id: int,
+        status_filter: ProjectStatus | None = None,
+    ) -> list[ProjectResponse]:
+        rows = self.projects.list_with_task_counts(
+            organization_id=organization_id,
+            status=status_filter,
+        )
         return [self._to_response(project, count) for project, count in rows]
 
-    def get_project_detail(self, project_id: int) -> ProjectDetailResponse:
-        project = self.projects.get_detail_by_id(project_id)
+    def get_project_detail(self, project_id: int, *, organization_id: int) -> ProjectDetailResponse:
+        project = self.projects.get_detail_by_id(project_id, organization_id)
         if project is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -79,17 +87,24 @@ class ProjectService:
 
     def create_project(self, payload: ProjectCreate, *, current_user: User) -> ProjectResponse:
         owner_id = payload.owner_id if payload.owner_id is not None else current_user.id
-        self._validate_owner(owner_id)
+        self._validate_owner(owner_id, current_user.organization_id)
         project = self.projects.create(
             name=payload.name.strip(),
             description=payload.description,
             status=payload.status,
             owner_id=owner_id,
+            organization_id=current_user.organization_id,
         )
         return self._to_response(project, 0)
 
-    def update_project(self, project_id: int, payload: ProjectUpdate) -> ProjectResponse:
-        project = self.projects.get_by_id(project_id)
+    def update_project(
+        self,
+        project_id: int,
+        payload: ProjectUpdate,
+        *,
+        organization_id: int,
+    ) -> ProjectResponse:
+        project = self.projects.get_by_id(project_id, organization_id)
         if project is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -100,24 +115,24 @@ class ProjectService:
         if "name" in changes:
             if changes["name"] is None:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="Project name cannot be null",
                 )
             changes["name"] = changes["name"].strip()
         if "status" in changes and changes["status"] is None:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Project status cannot be null",
             )
         if "owner_id" in changes:
-            self._validate_owner(changes["owner_id"])
+            self._validate_owner(changes["owner_id"], organization_id)
 
         updated = self.projects.update(project, changes) if changes else project
         task_count = self.projects.get_task_count(updated.id)
         return self._to_response(updated, task_count)
 
-    def delete_project(self, project_id: int) -> None:
-        project = self.projects.get_by_id(project_id)
+    def delete_project(self, project_id: int, *, organization_id: int) -> None:
+        project = self.projects.get_by_id(project_id, organization_id)
         if project is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

@@ -4,6 +4,7 @@ from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import TaskPriority, TaskStatus
+from app.models.project import Project
 from app.models.task import Task
 
 SortBy = Literal["created_at", "priority"]
@@ -17,6 +18,7 @@ class TaskRepository:
     def list_tasks(
         self,
         *,
+        organization_id: int,
         project_id: int | None = None,
         status: TaskStatus | None = None,
         assignee_id: int | None = None,
@@ -25,7 +27,12 @@ class TaskRepository:
         sort_by: SortBy = "created_at",
         sort_order: SortOrder = "desc",
     ) -> list[Task]:
-        stmt = select(Task).options(joinedload(Task.assignee))
+        stmt = (
+            select(Task)
+            .join(Project, Task.project_id == Project.id)
+            .where(Project.organization_id == organization_id)
+            .options(joinedload(Task.assignee))
+        )
 
         if project_id is not None:
             stmt = stmt.where(Task.project_id == project_id)
@@ -45,7 +52,6 @@ class TaskRepository:
             )
 
         if sort_by == "priority":
-            # Numeric rank prevents alphabetical sorting ("high" < "low" < "medium" < "urgent").
             sort_expr = case(
                 (Task.priority == TaskPriority.URGENT, 4),
                 (Task.priority == TaskPriority.HIGH, 3),
@@ -63,10 +69,11 @@ class TaskRepository:
 
         return list(self.db.scalars(stmt).all())
 
-    def get_by_id(self, task_id: int) -> Task | None:
+    def get_by_id(self, task_id: int, organization_id: int) -> Task | None:
         stmt = (
             select(Task)
-            .where(Task.id == task_id)
+            .join(Project, Task.project_id == Project.id)
+            .where(Task.id == task_id, Project.organization_id == organization_id)
             .options(joinedload(Task.assignee))
         )
         return self.db.scalar(stmt)
@@ -74,6 +81,7 @@ class TaskRepository:
     def create(
         self,
         *,
+        organization_id: int,
         title: str,
         description: str | None,
         status: TaskStatus,
@@ -93,14 +101,14 @@ class TaskRepository:
         )
         self.db.add(task)
         self.db.commit()
-        return self.get_by_id(task.id)  # type: ignore[return-value]
+        return self.get_by_id(task.id, organization_id)  # type: ignore[return-value]
 
-    def update(self, task: Task, changes: dict) -> Task:
+    def update(self, task: Task, changes: dict, *, organization_id: int) -> Task:
         for field, value in changes.items():
             setattr(task, field, value)
         self.db.add(task)
         self.db.commit()
-        return self.get_by_id(task.id)  # type: ignore[return-value]
+        return self.get_by_id(task.id, organization_id)  # type: ignore[return-value]
 
     def delete(self, task: Task) -> None:
         self.db.delete(task)

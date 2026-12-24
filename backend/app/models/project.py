@@ -8,6 +8,7 @@ from app.models.enums import ProjectStatus
 from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
+    from app.models.organization import Organization
     from app.models.task import Task
     from app.models.user import User
 
@@ -16,6 +17,7 @@ class Project(TimestampMixin, Base):
     __tablename__ = "projects"
     __table_args__ = (
         Index("ix_projects_owner_status", "owner_id", "status"),
+        Index("ix_projects_org_status", "organization_id", "status"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -35,7 +37,17 @@ class Project(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
+    organization_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
+    organization: Mapped["Organization"] = relationship(
+        "Organization",
+        back_populates="projects",
+    )
     owner: Mapped["User | None"] = relationship(
         "User",
         back_populates="owned_projects",

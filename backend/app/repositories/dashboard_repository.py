@@ -11,22 +11,32 @@ class DashboardRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def get_project_count(self) -> int:
-        return int(self.db.scalar(select(func.count(Project.id))) or 0)
-
-    def get_unassigned_task_count(self) -> int:
-        stmt = select(func.count(Task.id)).where(Task.assignee_id.is_(None))
+    def get_project_count(self, organization_id: int) -> int:
+        stmt = select(func.count(Project.id)).where(Project.organization_id == organization_id)
         return int(self.db.scalar(stmt) or 0)
 
-    def get_task_counts_by_status(self) -> dict[str, int]:
-        stmt = select(Task.status, func.count(Task.id)).group_by(Task.status)
+    def get_unassigned_task_count(self, organization_id: int) -> int:
+        stmt = (
+            select(func.count(Task.id))
+            .join(Project, Task.project_id == Project.id)
+            .where(Project.organization_id == organization_id, Task.assignee_id.is_(None))
+        )
+        return int(self.db.scalar(stmt) or 0)
+
+    def get_task_counts_by_status(self, organization_id: int) -> dict[str, int]:
+        stmt = (
+            select(Task.status, func.count(Task.id))
+            .join(Project, Task.project_id == Project.id)
+            .where(Project.organization_id == organization_id)
+            .group_by(Task.status)
+        )
         rows = self.db.execute(stmt).all()
         counts = {status.value: 0 for status in TaskStatus}
         for task_status, count in rows:
             counts[task_status.value] = int(count)
         return counts
 
-    def get_employee_task_distribution(self) -> list[dict]:
+    def get_employee_task_distribution(self, organization_id: int) -> list[dict]:
         todo_sum = func.coalesce(func.sum(case((Task.status == TaskStatus.TODO, 1), else_=0)), 0)
         in_progress_sum = func.coalesce(
             func.sum(case((Task.status == TaskStatus.IN_PROGRESS, 1), else_=0)), 0
@@ -45,6 +55,7 @@ class DashboardRepository:
                 done_sum.label("done"),
             )
             .outerjoin(Task, Task.assignee_id == User.id)
+            .where(User.organization_id == organization_id)
             .group_by(User.id, User.full_name, User.email, User.role)
             .order_by(func.count(Task.id).desc(), User.full_name.asc())
         )
