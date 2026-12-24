@@ -16,13 +16,13 @@ Phase 2: Database & RBAC
 
 Phase 3: Core APIs & Testing
 
-[ ] Build Projects CRUD endpoints + nested project detail view.
+[x] Build Projects CRUD endpoints + nested project detail view.
 
-[ ] Build Tasks CRUD + PATCH /tasks/{id}/status + search, filter (status/assignee), and sort (created_at/priority).
+[x] Build Tasks CRUD + PATCH /tasks/{id}/status + search, filter (status/assignee), and sort (created_at/priority).
 
-[ ] Build Dashboard aggregation endpoint (GROUP BY status and per-employee counts).
+[x] Build Dashboard aggregation endpoint (GROUP BY status and per-employee counts).
 
-[ ] Write Pytest integration tests covering happy paths, RBAC 403 blocks, invalid inputs, and edge cases (like projects with 0 tasks).
+[x] Write Pytest integration tests covering happy paths, RBAC 403 blocks, invalid inputs, and edge cases (like projects with 0 tasks).
 
 Phase 4: React Frontend
 
