@@ -16,6 +16,10 @@ class UserRepository:
         stmt = select(User).where(User.email == email)
         return self.db.scalar(stmt)
 
+    def list_active(self) -> list[User]:
+        stmt = select(User).where(User.is_active.is_(True)).order_by(User.full_name.asc(), User.id.asc())
+        return list(self.db.scalars(stmt).all())
+
     def create(
         self,
         *,
