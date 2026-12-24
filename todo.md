@@ -1,6 +1,6 @@
 Phase 1: Foundation
 
-[ ] Install local prerequisites (Python 3.12+, Node LTS, Docker, Git) and initialize the GitHub repo.
+[x] Install local prerequisites (Python 3.12+, Node LTS, Docker, Git) and initialize the GitHub repo.
 
 [x] Spin up local PostgreSQL via docker-compose.yml.
 
@@ -16,28 +16,30 @@ Phase 2: Database & RBAC
 
 Phase 3: Core APIs & Testing
 
-[x] Build Projects CRUD endpoints + nested project detail view.
+[x] Build Projects CRUD endpoints + lightweight detail view with status counts.
 
-[x] Build Tasks CRUD + PATCH /tasks/{id}/status + search, filter (status/assignee), and sort (created_at/priority).
+[x] Build Tasks CRUD + PATCH /tasks/{id}/status + search, filter (status/priority/assignee), sort (created_at/priority/due_date), pagination, and activity log.
 
-[x] Build Dashboard aggregation endpoint (GROUP BY status and per-employee counts).
+[x] Build Dashboard aggregation endpoint (single-query aggregates, overdue count, employee distribution, recent projects).
 
-[x] Write Pytest integration tests covering happy paths, RBAC 403 blocks, invalid inputs, and edge cases (like projects with 0 tasks).
+[x] Write Pytest integration tests covering happy paths, RBAC 403 blocks, invalid inputs, DB tenant isolation, LIKE escaping, inactive user guards, and 0-task project edge cases.
 
 Phase 4: React Frontend
 
 [x] Scaffold React + Vite + TypeScript + Tailwind CSS + TanStack Query.
 
-[x] Build Auth pages (Login/Register) and role-aware navigation.
+[x] Build Auth pages (Login/Register) with flicker-free session hydration and role-aware navigation.
 
-[x] Build Dashboard (summary cards + employee task distribution).
+[x] Build Dashboard (KPI cards, overdue indicator, status bar, employee task distribution, recent projects with progress bars).
 
-[x] Build Projects list + Project Detail page with Table View / Kanban View toggle (@dnd-kit/core + optimistic updates), search, filters, and sorting.
+[x] Build Projects list + Project Detail page with Table View / Kanban View toggle (@dnd-kit/core with pointer/touch/keyboard sensors + scoped optimistic updates), debounced search, filters, sorting, URL state persistence, CSV export, and Task Detail slide-over drawer with Activity Log.
 
 Phase 5: Deploy & Submission
 
-[ ] Add Dockerfiles for backend, frontend (built into Nginx), and wire up production docker-compose.yml.
+[x] Add Dockerfiles for backend, frontend (built into Nginx), and wire up production docker-compose.prod.yml.
 
 [ ] Pull and run on your Nutanix VM.
 
-[ ] Finalize README.md (setup steps, architecture explanation, ER diagram in Mermaid/Excalidraw, Swagger API docs link, and screenshots/short demo recording).
+[x] Finalize README.md (setup steps, architecture explanation, RBAC matrix, ER diagram in Mermaid, API overview).
+
+[ ] Add screenshots or a short screen recording before final submission.
