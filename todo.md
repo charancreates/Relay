@@ -8,11 +8,11 @@ Phase 1: Foundation
 
 Phase 2: Database & RBAC
 
-[ ] Define SQLAlchemy models (User, Project, Task) with enums, foreign keys (CASCADE / SET NULL), and composite indexes.
+[x] Define SQLAlchemy models (User, Project, Task) with enums, foreign keys (CASCADE / SET NULL), and composite indexes.
 
-[ ] Run initial Alembic migration and add a seed script (1 Admin, 1 Manager, 2 Employees, sample projects/tasks for quick testing).
+[x] Run initial Alembic migration and add a seed script (1 Admin, 1 Manager, 2 Employees, sample projects/tasks for quick testing).
 
-[ ] Implement JWT auth (/auth/register, /auth/login, /auth/me) and the RoleChecker OOP dependency.
+[x] Implement JWT auth (/auth/register, /auth/login, /auth/me) and the RoleChecker OOP dependency.
 
 Phase 3: Core APIs & Testing
 
