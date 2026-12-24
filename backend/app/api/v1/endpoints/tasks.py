@@ -23,9 +23,10 @@ def list_tasks(
     sort_by: SortBy = Query(default="created_at"),
     sort_order: SortOrder = Query(default="desc"),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> list[Task]:
     return TaskService(db).list_tasks(
+        organization_id=current_user.organization_id,
         project_id=project_id,
         status_filter=status_filter,
         assignee_id=assignee_id,
@@ -40,18 +41,18 @@ def list_tasks(
 def create_task(
     payload: TaskCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_manager_or_admin),
+    current_user: User = Depends(require_manager_or_admin),
 ) -> Task:
-    return TaskService(db).create_task(payload)
+    return TaskService(db).create_task(payload, organization_id=current_user.organization_id)
 
 
 @router.get("/{task_id}", response_model=TaskResponse)
 def get_task(
     task_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> Task:
-    return TaskService(db).get_task(task_id)
+    return TaskService(db).get_task(task_id, organization_id=current_user.organization_id)
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
@@ -59,9 +60,13 @@ def update_task(
     task_id: int,
     payload: TaskUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_manager_or_admin),
+    current_user: User = Depends(require_manager_or_admin),
 ) -> Task:
-    return TaskService(db).update_task(task_id, payload)
+    return TaskService(db).update_task(
+        task_id,
+        payload,
+        organization_id=current_user.organization_id,
+    )
 
 
 @router.patch("/{task_id}/status", response_model=TaskResponse)
@@ -78,7 +83,7 @@ def update_task_status(
 def delete_task(
     task_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_manager_or_admin),
+    current_user: User = Depends(require_manager_or_admin),
 ) -> Response:
-    TaskService(db).delete_task(task_id)
+    TaskService(db).delete_task(task_id, organization_id=current_user.organization_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -26,13 +26,13 @@ Phase 3: Core APIs & Testing
 
 Phase 4: React Frontend
 
-[ ] Scaffold React + Vite + TypeScript + Tailwind CSS + TanStack Query.
+[x] Scaffold React + Vite + TypeScript + Tailwind CSS + TanStack Query.
 
-[ ] Build Auth pages (Login/Register) and role-aware navigation.
+[x] Build Auth pages (Login/Register) and role-aware navigation.
 
-[ ] Build Dashboard (summary cards + employee task distribution).
+[x] Build Dashboard (summary cards + employee task distribution).
 
-[ ] Build Projects list + Project Detail page with Table View / Kanban View toggle (@dnd-kit/core + optimistic updates), search, filters, and sorting.
+[x] Build Projects list + Project Detail page with Table View / Kanban View toggle (@dnd-kit/core + optimistic updates), search, filters, and sorting.
 
 Phase 5: Deploy & Submission
 

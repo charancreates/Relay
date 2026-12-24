@@ -11,7 +11,19 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
-from app.models import Project, ProjectStatus, Task, TaskPriority, TaskStatus, User, UserRole
+from app.models import (
+    Organization,
+    Project,
+    ProjectStatus,
+    Task,
+    TaskPriority,
+    TaskStatus,
+    User,
+    UserRole,
+)
+
+DEMO_ORG_NAME = "Relay Demo"
+DEMO_ORG_SLUG = "relay-demo"
 
 SEED_USERS = [
     ("Ada Admin", "admin@relay.dev", "Admin123!", UserRole.ADMIN),
@@ -21,9 +33,21 @@ SEED_USERS = [
 ]
 
 
+def _get_or_create_demo_org(db: Session) -> tuple[Organization, bool]:
+    existing = db.scalar(select(Organization).where(Organization.slug == DEMO_ORG_SLUG))
+    if existing is not None:
+        return existing, False
+
+    org = Organization(name=DEMO_ORG_NAME, slug=DEMO_ORG_SLUG)
+    db.add(org)
+    db.flush()
+    return org, True
+
+
 def _get_or_create_user(
     db: Session,
     *,
+    organization_id: int,
     full_name: str,
     email: str,
     password: str,
@@ -39,6 +63,7 @@ def _get_or_create_user(
         hashed_password=hash_password(password),
         role=role,
         is_active=True,
+        organization_id=organization_id,
     )
     db.add(user)
     db.flush()
@@ -48,12 +73,18 @@ def _get_or_create_user(
 def _get_or_create_project(
     db: Session,
     *,
+    organization_id: int,
     name: str,
     description: str,
     status: ProjectStatus,
     owner_id: int | None,
 ) -> tuple[Project, bool]:
-    existing = db.scalar(select(Project).where(Project.name == name))
+    existing = db.scalar(
+        select(Project).where(
+            Project.organization_id == organization_id,
+            Project.name == name,
+        )
+    )
     if existing is not None:
         return existing, False
 
@@ -62,6 +93,7 @@ def _get_or_create_project(
         description=description,
         status=status,
         owner_id=owner_id,
+        organization_id=organization_id,
     )
     db.add(project)
     db.flush()
@@ -101,12 +133,22 @@ def _get_or_create_task(
 
 def seed_database(db: Session) -> dict[str, int]:
     today = date.today()
-    counts = {"users_created": 0, "projects_created": 0, "tasks_created": 0}
+    counts = {
+        "orgs_created": 0,
+        "users_created": 0,
+        "projects_created": 0,
+        "tasks_created": 0,
+    }
+
+    demo_org, org_created = _get_or_create_demo_org(db)
+    if org_created:
+        counts["orgs_created"] += 1
 
     users_by_email: dict[str, User] = {}
     for full_name, email, password, role in SEED_USERS:
         user, created = _get_or_create_user(
             db,
+            organization_id=demo_org.id,
             full_name=full_name,
             email=email,
             password=password,
@@ -146,6 +188,7 @@ def seed_database(db: Session) -> dict[str, int]:
     for name, description, status, owner_id in project_specs:
         project, created = _get_or_create_project(
             db,
+            organization_id=demo_org.id,
             name=name,
             description=description,
             status=status,
@@ -159,7 +202,6 @@ def seed_database(db: Session) -> dict[str, int]:
     marketing = projects_by_name["Q1 Marketing Website"]
 
     task_specs = [
-        # Relay Platform MVP (6 tasks across statuses & priorities, including 1 unassigned)
         (
             mvp.id,
             "Design database schema",
@@ -214,7 +256,6 @@ def seed_database(db: Session) -> dict[str, int]:
             today + timedelta(days=10),
             None,
         ),
-        # Q1 Marketing Website (3 tasks)
         (
             marketing.id,
             "Draft hero copy and value props",
@@ -267,6 +308,7 @@ def main() -> None:
         counts = seed_database(db)
     print(
         "Seed complete: "
+        f"{counts['orgs_created']} orgs, "
         f"{counts['users_created']} users, "
         f"{counts['projects_created']} projects, "
         f"{counts['tasks_created']} tasks created."

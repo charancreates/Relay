@@ -1,16 +1,30 @@
+import re
+import secrets
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, hash_password, verify_password
-from app.models.enums import UserRole
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
 
 
+def _slugify(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", value.strip().lower()).strip("-")
+    return slug or "org"
+
+
 class AuthService:
     def __init__(self, db: Session) -> None:
         self.users = UserRepository(db)
+
+    def _generate_unique_slug(self, name: str) -> str:
+        base = _slugify(name)[:120]
+        candidate = base
+        while self.users.get_org_by_slug(candidate) is not None:
+            candidate = f"{base}-{secrets.token_hex(3)}"
+        return candidate
 
     def register(self, payload: UserRegisterRequest) -> User:
         normalized_email = payload.email.strip().lower()
@@ -20,12 +34,20 @@ class AuthService:
                 detail="An account with this email already exists",
             )
 
-        # Public registration always assigns EMPLOYEE to prevent privilege escalation.
-        return self.users.create(
+        org_name = payload.organization_name.strip()
+        if len(org_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Organization name must be at least 2 characters",
+            )
+
+        slug = self._generate_unique_slug(org_name)
+        return self.users.create_organization_with_admin(
+            organization_name=org_name,
+            organization_slug=slug,
             full_name=payload.full_name.strip(),
             email=normalized_email,
             hashed_password=hash_password(payload.password),
-            role=UserRole.EMPLOYEE,
         )
 
     def authenticate(self, payload: UserLoginRequest) -> User:

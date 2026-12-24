@@ -12,7 +12,7 @@ from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models import User, UserRole
+from app.models import Organization, User, UserRole
 
 
 def _get_test_database_url() -> str:
@@ -92,6 +92,10 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 
 @pytest.fixture()
 def users(db_session: Session) -> dict[str, User]:
+    org = Organization(name="Relay Test Org", slug="relay-test-org")
+    db_session.add(org)
+    db_session.flush()
+
     hashed = hash_password("TestPass123!")
     specs = {
         "admin": ("Ada Admin", "admin@test.dev", UserRole.ADMIN),
@@ -107,6 +111,7 @@ def users(db_session: Session) -> dict[str, User]:
             hashed_password=hashed,
             role=role,
             is_active=True,
+            organization_id=org.id,
         )
         db_session.add(user)
         created[key] = user

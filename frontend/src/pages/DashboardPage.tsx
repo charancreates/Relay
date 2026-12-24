@@ -1,0 +1,302 @@
+import { Link } from 'react-router-dom'
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FolderKanban,
+  ListTodo,
+  Loader2,
+  Users,
+} from 'lucide-react'
+import { ProjectStatusBadge, RoleBadge } from '../components/Badges'
+import { useDashboard } from '../hooks/useDashboard'
+import { useProjects } from '../hooks/useProjects'
+import { useAuth } from '../lib/auth'
+import { getInitials } from '../lib/format'
+
+export function DashboardPage() {
+  const { user } = useAuth()
+  const { data: dashboard, isLoading, error } = useDashboard()
+  const { data: projects } = useProjects()
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[20rem] items-center justify-center text-slate-500">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
+        Loading dashboard...
+      </div>
+    )
+  }
+
+  if (error || !dashboard) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
+        Failed to load dashboard summary. Please check that the API server is running.
+      </div>
+    )
+  }
+
+  const todoCount = dashboard.tasks_by_status.todo ?? 0
+  const inProgressCount = dashboard.tasks_by_status.in_progress ?? 0
+  const doneCount = dashboard.tasks_by_status.done ?? 0
+  const totalTasks = dashboard.total_tasks || 0
+
+  const pct = (value: number) => (totalTasks > 0 ? Math.round((value / totalTasks) * 100) : 0)
+
+  const cards = [
+    {
+      label: 'Total Projects',
+      value: dashboard.total_projects,
+      sub: 'Across all statuses',
+      icon: FolderKanban,
+      iconBg: 'bg-indigo-50 text-indigo-600',
+    },
+    {
+      label: 'Total Tasks',
+      value: dashboard.total_tasks,
+      sub: `${dashboard.unassigned_tasks} unassigned`,
+      icon: ListTodo,
+      iconBg: 'bg-slate-100 text-slate-700',
+    },
+    {
+      label: 'In Progress',
+      value: inProgressCount,
+      sub: `${pct(inProgressCount)}% of all tasks`,
+      icon: Clock,
+      iconBg: 'bg-amber-50 text-amber-600',
+    },
+    {
+      label: 'Completed',
+      value: doneCount,
+      sub: `${pct(doneCount)}% completion rate`,
+      icon: CheckCircle2,
+      iconBg: 'bg-emerald-50 text-emerald-600',
+    },
+  ]
+
+  const maxEmployeeTasks = Math.max(
+    1,
+    ...dashboard.employee_distribution.map((row) => row.total_tasks),
+  )
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            {user?.organization.name ?? 'Dashboard'}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Welcome back{user ? `, ${user.full_name.split(' ')[0]}` : ''}. Overview of work across
+            projects and team members.
+          </p>
+        </div>
+        <Link
+          to="/projects"
+          className="inline-flex items-center gap-1.5 self-start rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 sm:self-auto"
+        >
+          View Projects
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+      {/* Onboarding callout for brand-new workspaces */}
+      {dashboard.total_projects === 0 && (
+        <section className="flex flex-col gap-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Your workspace is ready 🎉
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Start by adding your teammates and creating your first project.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              to="/team"
+              className="rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+            >
+              Add Team Members
+            </Link>
+            <Link
+              to="/projects"
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+            >
+              Create First Project
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Summary KPI cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map(({ label, value, sub, icon: Icon, iconBg }) => (
+          <div
+            key={label}
+            className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  {label}
+                </p>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
+                <p className="mt-1 text-xs text-slate-500">{sub}</p>
+              </div>
+              <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${iconBg}`}>
+                <Icon className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Status breakdown bar */}
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-base font-semibold text-slate-900">Task Status Breakdown</h2>
+          <p className="text-xs text-slate-500">{totalTasks} total tasks</p>
+        </div>
+
+        <div className="mt-4 flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
+          {totalTasks > 0 && (
+            <>
+              <div
+                style={{ width: `${(todoCount / totalTasks) * 100}%` }}
+                className="bg-slate-400 transition-all"
+                title={`To Do: ${todoCount}`}
+              />
+              <div
+                style={{ width: `${(inProgressCount / totalTasks) * 100}%` }}
+                className="bg-amber-400 transition-all"
+                title={`In Progress: ${inProgressCount}`}
+              />
+              <div
+                style={{ width: `${(doneCount / totalTasks) * 100}%` }}
+                className="bg-emerald-500 transition-all"
+                title={`Done: ${doneCount}`}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            { label: 'To Do', count: todoCount, dot: 'bg-slate-400' },
+            { label: 'In Progress', count: inProgressCount, dot: 'bg-amber-400' },
+            { label: 'Done', count: doneCount, dot: 'bg-emerald-500' },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
+                <span className="text-sm font-medium text-slate-700">{item.label}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-sm font-bold text-slate-900">{item.count}</span>
+                <span className="ml-1.5 text-xs text-slate-500">({pct(item.count)}%)</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {/* Employee Task Distribution */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white shadow-xs xl:col-span-2">
+          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+            <div className="flex items-center gap-2">
+              <Users className="h-4.5 w-4.5 text-indigo-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Employee Task Distribution
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              {dashboard.employee_distribution.length} members
+            </span>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {dashboard.employee_distribution.map((member) => (
+              <div key={member.user_id} className="px-6 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+                      {getInitials(member.full_name)}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-900">{member.full_name}</p>
+                        <RoleBadge role={member.role} />
+                      </div>
+                      <p className="text-xs text-slate-500">{member.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs font-medium text-slate-600">
+                    <span>To Do: {member.todo}</span>
+                    <span>In Prog: {member.in_progress}</span>
+                    <span>Done: {member.done}</span>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-900">
+                      {member.total_tasks} total
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  {member.total_tasks > 0 && (
+                    <>
+                      <div
+                        style={{ width: `${(member.todo / maxEmployeeTasks) * 100}%` }}
+                        className="bg-slate-400"
+                      />
+                      <div
+                        style={{ width: `${(member.in_progress / maxEmployeeTasks) * 100}%` }}
+                        className="bg-amber-400"
+                      />
+                      <div
+                        style={{ width: `${(member.done / maxEmployeeTasks) * 100}%` }}
+                        className="bg-emerald-500"
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Recent Projects */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+            <h2 className="text-base font-semibold text-slate-900">Projects</h2>
+            <Link to="/projects" className="text-xs font-semibold text-indigo-600 hover:underline">
+              See all
+            </Link>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {(projects ?? []).slice(0, 5).map((project) => (
+              <Link
+                key={project.id}
+                to={`/projects/${project.id}`}
+                className="flex items-center justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-slate-50"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-900">{project.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {project.task_count} {project.task_count === 1 ? 'task' : 'tasks'}
+                  </p>
+                </div>
+                <ProjectStatusBadge status={project.status} />
+              </Link>
+            ))}
+            {projects && projects.length === 0 && (
+              <p className="px-6 py-8 text-center text-sm text-slate-400">No projects yet.</p>
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
