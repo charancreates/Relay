@@ -158,6 +158,39 @@ export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: st
 
       return { previousTasks, previousProject }
     },
+    onSuccess: (updatedTask) => {
+      // Quietly reconcile the authoritative server task directly into cached lists
+      // so Kanban drops never trigger a loading flash or re-layout jump.
+      const taskQueries = queryClient.getQueriesData<PaginatedResponse<Task>>({
+        queryKey: ['tasks'],
+      })
+      for (const [key, data] of taskQueries) {
+        if (!data) continue
+        const filters = (key[1] ?? {}) as TaskFilters
+        if (filters.project_id !== undefined && filters.project_id !== projectId) continue
+
+        const exists = data.items.some((t) => t.id === updatedTask.id)
+        if (!exists) continue
+
+        if (filters.status && filters.status !== updatedTask.status) {
+          queryClient.setQueryData<PaginatedResponse<Task>>(key, {
+            ...data,
+            items: data.items.filter((t) => t.id !== updatedTask.id),
+            total: Math.max(0, data.total - 1),
+          })
+        } else {
+          queryClient.setQueryData<PaginatedResponse<Task>>(key, {
+            ...data,
+            items: data.items.map((t) => (t.id === updatedTask.id ? updatedTask : t)),
+          })
+        }
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['task-activity', updatedTask.id] })
+      queryClient.invalidateQueries({ queryKey: ['project', projectId] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
     onError: (err, _variables, context) => {
       if (context) {
         for (const [key, data] of context.previousTasks) {
@@ -167,14 +200,8 @@ export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: st
           queryClient.setQueryData(['project', projectId], context.previousProject)
         }
       }
-      onErrorMessage?.(err.message || 'Could not update task status')
-    },
-    onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
-      queryClient.invalidateQueries({ queryKey: ['task-activity', variables.taskId] })
-      queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      onErrorMessage?.(err.message || 'Could not update task status')
     },
   })
 }
