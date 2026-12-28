@@ -73,7 +73,7 @@ export function DashboardPage() {
       sub: `${dashboard.unassigned_tasks} unassigned`,
       icon: ListTodo,
       iconBg: 'bg-stone-100 text-stone-700',
-      to: dashboard.recent_projects[0] ? `/projects/${dashboard.recent_projects[0].id}` : '/projects',
+      to: '/tasks',
     },
     {
       label: 'In Progress',
@@ -81,9 +81,7 @@ export function DashboardPage() {
       sub: `${pct(inProgressCount)}% of all tasks`,
       icon: Clock,
       iconBg: 'bg-amber-50 text-amber-600',
-      to: dashboard.recent_projects[0]
-        ? `/projects/${dashboard.recent_projects[0].id}?status=in_progress`
-        : '/projects',
+      to: '/tasks?status=in_progress',
     },
     {
       label: 'Completed',
@@ -91,9 +89,7 @@ export function DashboardPage() {
       sub: `${pct(doneCount)}% completion rate`,
       icon: CheckCircle2,
       iconBg: 'bg-emerald-50 text-emerald-600',
-      to: dashboard.recent_projects[0]
-        ? `/projects/${dashboard.recent_projects[0].id}?status=done`
-        : '/projects',
+      to: '/tasks?status=done',
     },
   ]
 
@@ -116,10 +112,13 @@ export function DashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
           {dashboard.overdue_tasks > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+            <Link
+              to="/tasks?sort=due_asc"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+            >
               <AlertCircle className="h-3.5 w-3.5" />
               {dashboard.overdue_tasks} overdue
-            </span>
+            </Link>
           )}
           <Link
             to="/projects"
