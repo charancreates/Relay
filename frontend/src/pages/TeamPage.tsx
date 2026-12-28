@@ -146,10 +146,10 @@ export function TeamPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Team</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">Team</h1>
+          <p className="mt-1 text-sm text-stone-500">
             Manage people, access, and roles inside{' '}
-            <span className="font-medium text-slate-700">
+            <span className="font-medium text-stone-700">
               {user?.organization.name ?? 'your organization'}
             </span>
             .
@@ -159,7 +159,7 @@ export function TeamPage() {
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 sm:self-auto"
+            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 sm:self-auto"
           >
             <UserPlus className="h-4 w-4" />
             Add Member
@@ -168,9 +168,9 @@ export function TeamPage() {
       </div>
 
       {isLoading ? (
-        <div className="animate-pulse space-y-2 rounded-2xl border border-slate-200/80 bg-white p-6">
+        <div className="animate-pulse space-y-2 rounded-2xl border border-stone-200/80 bg-white p-6">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-14 rounded-xl bg-slate-100" />
+            <div key={i} className="h-14 rounded-xl bg-stone-100" />
           ))}
         </div>
       ) : error ? (
@@ -178,21 +178,21 @@ export function TeamPage() {
           Could not load team members.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-xs">
+          <div className="flex items-center justify-between border-b border-stone-100 px-6 py-4">
             <div className="flex items-center gap-2">
-              <Users className="h-4.5 w-4.5 text-indigo-600" />
-              <h2 className="text-sm font-semibold text-slate-900">
+              <Users className="h-4.5 w-4.5 text-orange-700" />
+              <h2 className="text-sm font-semibold text-stone-900">
                 {data?.total ?? members.length}{' '}
                 {(data?.total ?? members.length) === 1 ? 'member' : 'members'}
               </h2>
             </div>
             {!isManagerOrAdmin && (
-              <span className="text-xs text-slate-500">Read-only view for Employees</span>
+              <span className="text-xs text-stone-500">Read-only view for Employees</span>
             )}
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-stone-100">
             {members.map((member) => {
               const isSelf = member.id === user?.id
               const isBusy = busyMemberId === member.id
@@ -205,8 +205,8 @@ export function TeamPage() {
                     <div
                       className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-semibold ${
                         member.is_active
-                          ? 'bg-indigo-100 text-indigo-700'
-                          : 'bg-slate-100 text-slate-400'
+                          ? 'bg-stone-200/90 text-stone-700 ring-1 ring-stone-300/60'
+                          : 'bg-stone-100 text-stone-400'
                       }`}
                     >
                       {getInitials(member.full_name)}
@@ -215,13 +215,13 @@ export function TeamPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p
                           className={`text-sm font-semibold ${
-                            member.is_active ? 'text-slate-900' : 'text-slate-400 line-through'
+                            member.is_active ? 'text-stone-900' : 'text-stone-400 line-through'
                           }`}
                         >
                           {member.full_name}
                         </p>
                         {isSelf && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600">
                             You
                           </span>
                         )}
@@ -231,7 +231,7 @@ export function TeamPage() {
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500">{member.email}</p>
+                      <p className="text-xs text-stone-500">{member.email}</p>
                     </div>
                   </div>
 
@@ -242,7 +242,7 @@ export function TeamPage() {
                         disabled={isBusy}
                         value={member.role}
                         onChange={(e) => handleRoleChange(member, e.target.value as UserRole)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none disabled:opacity-50"
+                        className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none disabled:opacity-50"
                       >
                         {ADMIN_ASSIGNABLE_ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -259,7 +259,7 @@ export function TeamPage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => openEditModal(member)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-50"
+                        className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-orange-700 disabled:opacity-50"
                         aria-label={`Edit ${member.full_name}`}
                       >
                         <Pencil className="h-4 w-4" />
@@ -272,7 +272,7 @@ export function TeamPage() {
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleToggleActive(member)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-amber-600 disabled:opacity-50"
+                          className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-amber-600 disabled:opacity-50"
                           title={member.is_active ? 'Deactivate member' : 'Reactivate member'}
                           aria-label={
                             member.is_active
@@ -290,7 +290,7 @@ export function TeamPage() {
                           type="button"
                           disabled={isBusy}
                           onClick={() => setRemoveTarget(member)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                          className="rounded-lg p-1.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                           aria-label={`Remove ${member.full_name}`}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -320,7 +320,7 @@ export function TeamPage() {
           )}
 
           <div>
-            <label htmlFor="member-name" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="member-name" className="block text-sm font-medium text-stone-700">
               Full name
             </label>
             <input
@@ -331,12 +331,12 @@ export function TeamPage() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Sam Rivera"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="member-email" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="member-email" className="block text-sm font-medium text-stone-700">
               Email
             </label>
             <input
@@ -346,13 +346,13 @@ export function TeamPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="sam@company.com"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="member-password" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="member-password" className="block text-sm font-medium text-stone-700">
                 Temporary password
               </label>
               <input
@@ -363,19 +363,19 @@ export function TeamPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Min 8 characters"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="member-role" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="member-role" className="block text-sm font-medium text-stone-700">
                 Role
               </label>
               <select
                 id="member-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as UserRole)}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
               >
                 {assignableRoles.map((r) => (
                   <option key={r} value={r}>
@@ -390,14 +390,14 @@ export function TeamPage() {
             <button
               type="button"
               onClick={() => setAddOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-stone-200 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={createMember.isPending}
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 disabled:opacity-60"
             >
               {createMember.isPending ? 'Adding...' : 'Add Member'}
             </button>
@@ -418,7 +418,7 @@ export function TeamPage() {
             </div>
           )}
           <div>
-            <label htmlFor="edit-member-name" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="edit-member-name" className="block text-sm font-medium text-stone-700">
               Full name
             </label>
             <input
@@ -428,21 +428,21 @@ export function TeamPage() {
               minLength={2}
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             />
           </div>
           <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setEditTarget(null)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-stone-200 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={updateMember.isPending}
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 disabled:opacity-60"
             >
               {updateMember.isPending ? 'Saving...' : 'Save Changes'}
             </button>
@@ -462,7 +462,7 @@ export function TeamPage() {
         onConfirm={handleConfirmRemove}
         message={
           <>
-            Remove <span className="font-semibold text-slate-900">{removeTarget?.full_name}</span>{' '}
+            Remove <span className="font-semibold text-stone-900">{removeTarget?.full_name}</span>{' '}
             from this organization?
           </>
         }

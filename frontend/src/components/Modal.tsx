@@ -50,7 +50,7 @@ export function Modal({ open, title, description, onClose, children }: ModalProp
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-stone-900/40 p-4 backdrop-blur-[1px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -60,19 +60,19 @@ export function Modal({ open, title, description, onClose, children }: ModalProp
     >
       <div
         ref={panelRef}
-        className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white shadow-xl"
       >
-        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex items-start justify-between border-b border-stone-100 px-6 py-4">
           <div>
-            <h2 id={titleId} className="text-lg font-semibold text-slate-900">
+            <h2 id={titleId} className="text-lg font-semibold text-stone-900">
               {title}
             </h2>
-            {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+            {description && <p className="mt-0.5 text-sm text-stone-500">{description}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-600"
             aria-label="Close dialog"
           >
             <X className="h-5 w-5" />

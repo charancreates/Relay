@@ -99,7 +99,7 @@ export function TaskFormModal({
         )}
 
         <div>
-          <label htmlFor="task-title" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="task-title" className="block text-sm font-medium text-stone-700">
             Title
           </label>
           <input
@@ -109,12 +109,12 @@ export function TaskFormModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Implement search filter"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="task-desc" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="task-desc" className="block text-sm font-medium text-stone-700">
             Description
           </label>
           <textarea
@@ -123,20 +123,20 @@ export function TaskFormModal({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Add acceptance criteria or context..."
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="task-status" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="task-status" className="block text-sm font-medium text-stone-700">
               Status
             </label>
             <select
               id="task-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as TaskStatus)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               {TASK_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -147,14 +147,14 @@ export function TaskFormModal({
           </div>
 
           <div>
-            <label htmlFor="task-priority" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="task-priority" className="block text-sm font-medium text-stone-700">
               Priority
             </label>
             <select
               id="task-priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               {TASK_PRIORITIES.map((p) => (
                 <option key={p} value={p}>
@@ -167,14 +167,14 @@ export function TaskFormModal({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor="task-assignee" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="task-assignee" className="block text-sm font-medium text-stone-700">
               Assignee
             </label>
             <select
               id="task-assignee"
               value={assigneeId}
               onChange={(e) => setAssigneeId(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               <option value="">Unassigned</option>
               {users.map((u) => (
@@ -186,7 +186,7 @@ export function TaskFormModal({
           </div>
 
           <div>
-            <label htmlFor="task-due" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="task-due" className="block text-sm font-medium text-stone-700">
               Due date
             </label>
             <input
@@ -194,12 +194,12 @@ export function TaskFormModal({
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="task-estimate" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="task-estimate" className="block text-sm font-medium text-stone-700">
               Est. hours
             </label>
             <input
@@ -211,7 +211,7 @@ export function TaskFormModal({
               value={estimatedHours}
               onChange={(e) => setEstimatedHours(e.target.value)}
               placeholder="e.g. 2.5"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             />
           </div>
         </div>
@@ -220,14 +220,14 @@ export function TaskFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+            className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 disabled:opacity-60"
           >
             {isSubmitting ? 'Saving...' : initialTask ? 'Save Changes' : 'Create Task'}
           </button>
