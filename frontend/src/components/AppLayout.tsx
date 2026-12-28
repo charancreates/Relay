@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { FolderKanban, Layers, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react'
+import { CheckSquare, FolderKanban, Layers, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { getInitials } from '../lib/format'
 import { RoleBadge } from './Badges'
@@ -8,6 +8,7 @@ import { RoleBadge } from './Badges'
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/projects', label: 'Projects', icon: FolderKanban, end: false },
+  { to: '/tasks', label: 'Tasks', icon: CheckSquare, end: false },
   { to: '/team', label: 'Team', icon: Users, end: false },
 ]
 
