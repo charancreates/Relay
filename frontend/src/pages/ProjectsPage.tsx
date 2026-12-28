@@ -202,7 +202,7 @@ export function ProjectsPage() {
                     <div className="flex items-center gap-2">
                       {project.owner ? (
                         <>
-                          <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800">
+                          <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-stone-200/85 text-[10px] font-semibold text-stone-700 ring-1 ring-stone-300/60">
                             {getInitials(project.owner.full_name)}
                           </span>
                           <span className="text-xs font-medium text-stone-600">

@@ -205,7 +205,7 @@ export function TeamPage() {
                     <div
                       className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-semibold ${
                         member.is_active
-                          ? 'bg-orange-100 text-orange-800'
+                          ? 'bg-stone-200/90 text-stone-700 ring-1 ring-stone-300/60'
                           : 'bg-stone-100 text-stone-400'
                       }`}
                     >

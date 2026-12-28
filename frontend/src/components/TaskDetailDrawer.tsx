@@ -203,7 +203,7 @@ export function TaskDetailDrawer({
               </p>
               {task.assignee ? (
                 <div className="mt-1.5 flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-200/85 text-[10px] font-semibold text-stone-700 ring-1 ring-stone-300/60">
                     {getInitials(task.assignee.full_name)}
                   </span>
                   <div>

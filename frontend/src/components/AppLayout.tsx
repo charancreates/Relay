@@ -67,7 +67,7 @@ export function AppLayout() {
       {user && (
         <div className="border-t border-stone-200/90 p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-semibold text-orange-800 ring-1 ring-orange-200/70">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-200/90 text-xs font-semibold text-stone-700 ring-1 ring-stone-300/70">
               {getInitials(user.full_name)}
             </div>
             <div className="min-w-0 flex-1">
@@ -92,14 +92,14 @@ export function AppLayout() {
   )
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6]">
+    <div className="min-h-screen bg-[#F5F3EE]">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-stone-200/90 bg-[#F3F1EC] lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-stone-200/90 bg-[#ECE9E1] lg:block">
         {sidebarContent}
       </aside>
 
       {/* Mobile header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/90 bg-[#FAF9F6]/90 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/90 bg-[#F5F3EE]/90 px-4 py-3 backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm">
             <Layers className="h-4 w-4" />
@@ -123,7 +123,7 @@ export function AppLayout() {
             className="absolute inset-0 bg-stone-900/40 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative flex h-full w-64 flex-col bg-[#F3F1EC] shadow-2xl">
+          <aside className="relative flex h-full w-64 flex-col bg-[#ECE9E1] shadow-2xl">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   Download,
   Inbox,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   Search,
@@ -128,6 +129,26 @@ export function ProjectDetailPage() {
 
   const [editProjectOpen, setEditProjectOpen] = useState(false)
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false)
+  const [actionsOpen, setActionsOpen] = useState(false)
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!actionsOpen) return
+    const handleOutside = (e: MouseEvent) => {
+      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
+        setActionsOpen(false)
+      }
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActionsOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    window.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      window.removeEventListener('keydown', handleKey)
+    }
+  }, [actionsOpen])
 
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
   const [taskModalOpen, setTaskModalOpen] = useState(false)
@@ -287,29 +308,14 @@ export function ProjectDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {tasks.length > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  exportTasksCsv(
-                    tasks,
-                    `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-tasks.csv`,
-                  )
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
-              >
-                <Download className="h-4 w-4" />
-                Export CSV
-              </button>
-            )}
             {isManagerOrAdmin && (
               <>
                 <button
                   type="button"
                   onClick={() => setEditProjectOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:bg-stone-50"
                 >
-                  <Pencil className="h-4 w-4" />
+                  <Pencil className="h-3.5 w-3.5 text-stone-500" />
                   Edit
                 </button>
                 <button
@@ -322,124 +328,166 @@ export function ProjectDetailPage() {
                 </button>
               </>
             )}
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setDeleteProjectOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
+
+            {(tasks.length > 0 || isAdmin) && (
+              <div ref={actionsMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setActionsOpen((prev) => !prev)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:bg-stone-50 hover:text-stone-900"
+                  aria-label="More project actions"
+                  aria-haspopup="menu"
+                  aria-expanded={actionsOpen}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+
+                {actionsOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 z-30 mt-1.5 w-44 overflow-hidden rounded-xl border border-stone-200 bg-white py-1 shadow-lg"
+                  >
+                    {tasks.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActionsOpen(false)
+                          exportTasksCsv(
+                            tasks,
+                            `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-tasks.csv`,
+                          )
+                        }}
+                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-xs font-medium text-stone-700 hover:bg-stone-50"
+                      >
+                        <Download className="h-3.5 w-3.5 text-stone-400" />
+                        Export CSV
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActionsOpen(false)
+                          setDeleteProjectOpen(true)
+                        }}
+                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete project
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Controls toolbar */}
+      {/* Borderless toolbar directly on canvas — single clean row on desktop */}
       <div className="space-y-2">
-        <div className="flex flex-col gap-3 rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-xs xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-1 flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -transtone-y-1/2 text-stone-400" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search tasks..."
-                className="w-full rounded-xl border border-stone-200 bg-stone-50/70 py-2 pr-3 pl-9 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
-              />
-            </div>
-
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => updateParam({ status: e.target.value || null, page: null })}
-              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
-            >
-              <option value="">All statuses</option>
-              {TASK_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {TASK_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by priority"
-              value={priorityFilter}
-              onChange={(e) => updateParam({ priority: e.target.value || null, page: null })}
-              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
-            >
-              <option value="">All priorities</option>
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {TASK_PRIORITY_LABELS[p]}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by assignee"
-              value={assigneeFilter === '' ? '' : String(assigneeFilter)}
-              onChange={(e) => updateParam({ assignee: e.target.value || null, page: null })}
-              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
-            >
-              <option value="">All assignees</option>
-              <option value="unassigned">Unassigned</option>
-              {users.map((u) => (
-                <option key={u.id} value={String(u.id)}>
-                  {u.full_name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Sort tasks"
-              value={sortOption}
-              onChange={(e) => updateParam({ sort: e.target.value, page: null })}
-              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
-            >
-              <option value="priority_desc">Priority: High → Low</option>
-              <option value="priority_asc">Priority: Low → High</option>
-              <option value="due_asc">Due date: Soonest</option>
-              <option value="due_desc">Due date: Latest</option>
-              <option value="estimate_desc">Estimate: Longest</option>
-              <option value="estimate_asc">Estimate: Shortest</option>
-              <option value="created_desc">Newest first</option>
-              <option value="created_asc">Oldest first</option>
-            </select>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput('')
-                  updateParam({
-                    q: null,
-                    status: null,
-                    priority: null,
-                    assignee: null,
-                    page: null,
-                  })
-                }}
-                className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-50"
-              >
-                Clear filters
-              </button>
-            )}
+        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+          <div className="relative min-w-[180px] flex-1 lg:max-w-[240px]">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search tasks..."
+              className="w-full rounded-lg border border-stone-200/90 bg-white py-1.5 pr-3 pl-8 text-[13px] text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+            />
           </div>
 
-          {/* View toggle */}
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => updateParam({ status: e.target.value || null, page: null })}
+            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+          >
+            <option value="">All statuses</option>
+            {TASK_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {TASK_STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by priority"
+            value={priorityFilter}
+            onChange={(e) => updateParam({ priority: e.target.value || null, page: null })}
+            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+          >
+            <option value="">All priorities</option>
+            {TASK_PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {TASK_PRIORITY_LABELS[p]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by assignee"
+            value={assigneeFilter === '' ? '' : String(assigneeFilter)}
+            onChange={(e) => updateParam({ assignee: e.target.value || null, page: null })}
+            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+          >
+            <option value="">All assignees</option>
+            <option value="unassigned">Unassigned</option>
+            {users.map((u) => (
+              <option key={u.id} value={String(u.id)}>
+                {u.full_name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Sort tasks"
+            value={sortOption}
+            onChange={(e) => updateParam({ sort: e.target.value, page: null })}
+            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+          >
+            <option value="priority_desc">Priority: High → Low</option>
+            <option value="priority_asc">Priority: Low → High</option>
+            <option value="due_asc">Due date: Soonest</option>
+            <option value="due_desc">Due date: Latest</option>
+            <option value="estimate_desc">Estimate: Longest</option>
+            <option value="estimate_asc">Estimate: Shortest</option>
+            <option value="created_desc">Newest first</option>
+            <option value="created_asc">Oldest first</option>
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('')
+                updateParam({
+                  q: null,
+                  status: null,
+                  priority: null,
+                  assignee: null,
+                  page: null,
+                })
+              }}
+              className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-200/70 hover:text-stone-900"
+            >
+              Clear
+            </button>
+          )}
+
+          {/* View toggle pinned to the right on the same row */}
           <div
-            className="inline-flex self-start rounded-xl bg-stone-100 p-1 xl:self-auto"
+            className="ml-auto inline-flex shrink-0 rounded-lg bg-[#E9E6DE] p-0.5"
             role="group"
             aria-label="Switch task view"
           >
             <button
               type="button"
               onClick={() => updateParam({ view: 'kanban' })}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
                 viewMode === 'kanban'
                   ? 'bg-white text-stone-900 shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'
@@ -451,7 +499,7 @@ export function ProjectDetailPage() {
             <button
               type="button"
               onClick={() => updateParam({ view: 'table' })}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
                 viewMode === 'table'
                   ? 'bg-white text-stone-900 shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'

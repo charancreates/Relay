@@ -97,7 +97,7 @@ export function TaskTable({
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     {task.assignee ? (
                       <div className="flex items-center gap-2">
-                        <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800">
+                        <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-stone-200/85 text-[10px] font-semibold text-stone-700 ring-1 ring-stone-300/60">
                           {getInitials(task.assignee.full_name)}
                         </span>
                         <span className="text-stone-700">{task.assignee.full_name}</span>

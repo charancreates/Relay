@@ -8,39 +8,49 @@ import {
 
 const TASK_STATUS_STYLES: Record<TaskStatus, string> = {
   todo: 'bg-stone-100 text-stone-700 ring-stone-200/90',
-  in_progress: 'bg-amber-50 text-amber-800 ring-amber-200/90',
+  in_progress: 'bg-amber-50 text-amber-800 ring-amber-300/70',
   done: 'bg-emerald-50 text-emerald-800 ring-emerald-200/90',
 }
 
 const TASK_PRIORITY_STYLES: Record<TaskPriority, string> = {
-  low: 'bg-stone-100 text-stone-600 ring-stone-200/90',
-  medium: 'bg-yellow-50 text-yellow-800 ring-yellow-200/90',
-  high: 'bg-orange-50 text-orange-800 ring-orange-200/90',
-  urgent: 'bg-rose-50 text-rose-800 ring-rose-200/90',
+  low: 'bg-stone-100 text-stone-600 ring-stone-200',
+  medium: 'bg-teal-50 text-teal-800 ring-teal-200/90',
+  high: 'bg-orange-100/80 text-orange-900 ring-orange-300/80',
+  urgent: 'bg-rose-600 text-white ring-rose-600',
 }
 
 const PROJECT_STATUS_STYLES: Record<ProjectStatus, string> = {
-  active: 'bg-orange-50 text-orange-800 ring-orange-200/90',
+  active: 'bg-teal-50 text-teal-800 ring-teal-200/90',
   completed: 'bg-emerald-50 text-emerald-800 ring-emerald-200/90',
   archived: 'bg-stone-100 text-stone-600 ring-stone-200/90',
 }
 
 const ROLE_STYLES: Record<UserRole, string> = {
   admin: 'bg-stone-900 text-stone-50 ring-stone-900',
-  manager: 'bg-orange-50 text-orange-800 ring-orange-200/90',
+  manager: 'bg-teal-50 text-teal-800 ring-teal-200/90',
   employee: 'bg-stone-100 text-stone-700 ring-stone-200/90',
 }
 
 const baseBadge =
-  'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ring-inset'
+  'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset'
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   return <span className={`${baseBadge} ${TASK_STATUS_STYLES[status]}`}>{TASK_STATUS_LABELS[status]}</span>
 }
 
-export function PriorityBadge({ priority }: { priority: TaskPriority }) {
+export function PriorityBadge({
+  priority,
+  compact = false,
+}: {
+  priority: TaskPriority
+  compact?: boolean
+}) {
   return (
-    <span className={`${baseBadge} ${TASK_PRIORITY_STYLES[priority]}`}>
+    <span
+      className={`inline-flex items-center rounded-md font-medium ring-1 ring-inset ${
+        compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'
+      } ${TASK_PRIORITY_STYLES[priority]}`}
+    >
       {TASK_PRIORITY_LABELS[priority]}
     </span>
   )
