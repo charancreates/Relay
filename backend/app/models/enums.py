@@ -30,6 +30,7 @@ class TaskSortBy(str, enum.Enum):
     CREATED_AT = "created_at"
     PRIORITY = "priority"
     DUE_DATE = "due_date"
+    ESTIMATED_HOURS = "estimated_hours"
 
 
 class SortOrder(str, enum.Enum):

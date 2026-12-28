@@ -80,6 +80,16 @@ class TaskRepository:
             )
             id_order = Task.id.asc() if sort_order == SortOrder.ASC else Task.id.desc()
             order_cols = (nulls_last.asc(), date_order, id_order)
+        elif sort_by == TaskSortBy.ESTIMATED_HOURS:
+            # Always keep unestimated tasks at the end regardless of direction.
+            nulls_last = case((Task.estimated_hours.is_(None), 1), else_=0)
+            est_order = (
+                Task.estimated_hours.asc()
+                if sort_order == SortOrder.ASC
+                else Task.estimated_hours.desc()
+            )
+            id_order = Task.id.asc() if sort_order == SortOrder.ASC else Task.id.desc()
+            order_cols = (nulls_last.asc(), est_order, id_order)
         else:
             order_cols = (
                 (Task.created_at.asc(), Task.id.asc())
@@ -107,6 +117,7 @@ class TaskRepository:
         status: TaskStatus,
         priority: TaskPriority,
         due_date: date | None,
+        estimated_hours: object = None,
         project_id: int,
         assignee_id: int | None,
     ) -> Task:
@@ -117,6 +128,7 @@ class TaskRepository:
             status=status,
             priority=priority,
             due_date=due_date,
+            estimated_hours=estimated_hours,
             project_id=project_id,
             assignee_id=assignee_id,
         )

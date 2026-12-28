@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
@@ -21,9 +23,17 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.task import TaskCreate, TaskResponse, TaskStatusUpdate, TaskUpdate
 
 
+def _to_decimal_hours(value: float | None) -> Decimal | None:
+    if value is None:
+        return None
+    return Decimal(str(round(value, 2)))
+
+
 def _stringify_value(value: object) -> str | None:
     if value is None:
         return None
+    if isinstance(value, Decimal):
+        return format(value.normalize(), "f")
     if hasattr(value, "value"):
         return str(value.value)
     return str(value)
@@ -123,6 +133,7 @@ class TaskService:
                 status=payload.status,
                 priority=payload.priority,
                 due_date=payload.due_date,
+                estimated_hours=_to_decimal_hours(payload.estimated_hours),
                 project_id=payload.project_id,
                 assignee_id=payload.assignee_id,
             )
@@ -157,6 +168,9 @@ class TaskService:
         changes = payload.model_dump(exclude_unset=True)
         if not changes:
             return task
+
+        if "estimated_hours" in changes:
+            changes["estimated_hours"] = _to_decimal_hours(changes["estimated_hours"])
 
         previous_assignee_name = task.assignee.full_name if task.assignee else None
         next_assignee_name = previous_assignee_name

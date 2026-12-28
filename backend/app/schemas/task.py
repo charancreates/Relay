@@ -13,6 +13,7 @@ class TaskCreate(BaseModel):
     status: TaskStatus = TaskStatus.TODO
     priority: TaskPriority = TaskPriority.MEDIUM
     due_date: date | None = None
+    estimated_hours: float | None = Field(default=None, gt=0, le=1000)
     project_id: int = Field(..., ge=1)
     assignee_id: int | None = Field(default=None, ge=1)
 
@@ -23,6 +24,7 @@ class TaskUpdate(BaseModel):
     status: TaskStatus | None = None
     priority: TaskPriority | None = None
     due_date: date | None = None
+    estimated_hours: float | None = Field(default=None, gt=0, le=1000)
     assignee_id: int | None = Field(default=None, ge=1)
 
     @field_validator("title", "status", "priority", mode="before")
@@ -46,6 +48,7 @@ class TaskResponse(BaseModel):
     status: TaskStatus
     priority: TaskPriority
     due_date: date | None
+    estimated_hours: float | None = None
     project_id: int
     assignee_id: int | None
     assignee: UserSummary | None = None

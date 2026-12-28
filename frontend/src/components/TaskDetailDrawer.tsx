@@ -13,6 +13,7 @@ import {
 import { useTaskActivity } from '../hooks/useTasks'
 import {
   formatDate,
+  formatEstimate,
   formatRelativeTime,
   getInitials,
   isTaskDueSoon,
@@ -53,6 +54,13 @@ function formatActivityText(entry: TaskActivity): string {
       return `${actor} assigned to ${entry.new_value ?? 'someone'}`
     case 'unassigned':
       return `${actor} unassigned ${entry.old_value ?? 'previous owner'}`
+    case 'updated':
+      if (entry.field_name === 'estimated_hours') {
+        const oldEst = entry.old_value ? formatEstimate(Number(entry.old_value), 'none') : 'none'
+        const newEst = entry.new_value ? formatEstimate(Number(entry.new_value), 'none') : 'none'
+        return `${actor} updated estimate from ${oldEst} to ${newEst}`
+      }
+      return `${actor} updated ${entry.field_name ?? 'task'}`
     default:
       return `${actor} updated ${entry.field_name ?? 'task'}`
   }
@@ -179,7 +187,17 @@ export function TaskDetailDrawer({
               </p>
             </div>
 
-            <div className="sm:col-span-2">
+            <div>
+              <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                Estimated Time
+              </p>
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                <Clock className="h-3.5 w-3.5 text-slate-400" />
+                {formatEstimate(task.estimated_hours)}
+              </p>
+            </div>
+
+            <div>
               <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 Assignee
               </p>

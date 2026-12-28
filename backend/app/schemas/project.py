@@ -38,6 +38,8 @@ class ProjectResponse(BaseModel):
     owner_id: int | None
     owner: UserSummary | None = None
     task_count: int = 0
+    total_estimated_hours: float = 0.0
+    remaining_estimated_hours: float = 0.0
     status_counts: dict[str, int] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime

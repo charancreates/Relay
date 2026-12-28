@@ -1,6 +1,7 @@
-import { AlertCircle, Calendar, Lock, Pencil, Trash2 } from 'lucide-react'
+import { AlertCircle, Calendar, Clock, Lock, Pencil, Trash2 } from 'lucide-react'
 import {
   formatDate,
+  formatEstimate,
   getInitials,
   isTaskDueSoon,
   isTaskOverdue,
@@ -39,6 +40,7 @@ export function TaskTable({
               <th className="px-4 py-3.5">Status</th>
               <th className="px-4 py-3.5">Priority</th>
               <th className="px-4 py-3.5">Assignee</th>
+              <th className="px-4 py-3.5">Est. Time</th>
               <th className="px-4 py-3.5">Due Date</th>
               {canManageTasks && <th className="px-4 py-3.5 text-right">Actions</th>}
             </tr>
@@ -102,6 +104,16 @@ export function TaskTable({
                       </div>
                     ) : (
                       <span className="text-xs text-slate-400 italic">Unassigned</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    {task.estimated_hours !== null && task.estimated_hours !== undefined ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        {formatEstimate(task.estimated_hours)}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">

@@ -7,7 +7,7 @@ import { ProjectFormModal } from '../components/ProjectFormModal'
 import { useCreateProject, useDeleteProject, useProjects } from '../hooks/useProjects'
 import { useUsers } from '../hooks/useUsers'
 import { useAuth } from '../lib/auth'
-import { getInitials, PROJECT_STATUS_LABELS, PROJECT_STATUSES } from '../lib/format'
+import { formatEstimate, getInitials, PROJECT_STATUS_LABELS, PROJECT_STATUSES } from '../lib/format'
 import { useToast } from '../lib/toast'
 import type { Project, ProjectStatus } from '../types/api'
 
@@ -173,7 +173,14 @@ export function ProjectsPage() {
 
                     <div className="mt-4">
                       <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-                        <span>Progress</span>
+                        <span>
+                          Progress
+                          {project.total_estimated_hours > 0 && (
+                            <span className="ml-1.5 text-slate-400">
+                              • {formatEstimate(project.remaining_estimated_hours, '0h')} left
+                            </span>
+                          )}
+                        </span>
                         <span>
                           {done}/{project.task_count} completed ({progressPct}%)
                         </span>

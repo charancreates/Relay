@@ -5,6 +5,7 @@ Run from `backend/`:
 """
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -112,6 +113,7 @@ def _get_or_create_task(
     status: TaskStatus,
     priority: TaskPriority,
     due_date: date | None,
+    estimated_hours: Decimal | None,
     assignee_id: int | None,
     actor_id: int | None,
 ) -> tuple[Task, bool]:
@@ -123,6 +125,9 @@ def _get_or_create_task(
         )
     )
     if existing is not None:
+        if existing.estimated_hours is None and estimated_hours is not None:
+            existing.estimated_hours = estimated_hours
+            db.flush()
         return existing, False
 
     task = Task(
@@ -133,6 +138,7 @@ def _get_or_create_task(
         status=status,
         priority=priority,
         due_date=due_date,
+        estimated_hours=estimated_hours,
         assignee_id=assignee_id,
     )
     db.add(task)
@@ -228,6 +234,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.DONE,
             TaskPriority.HIGH,
             today - timedelta(days=2),
+            Decimal("3.00"),
             alice.id,
         ),
         (
@@ -237,6 +244,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.DONE,
             TaskPriority.URGENT,
             today - timedelta(days=1),
+            Decimal("2.50"),
             bob.id,
         ),
         (
@@ -246,6 +254,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.IN_PROGRESS,
             TaskPriority.HIGH,
             today + timedelta(days=3),
+            Decimal("5.00"),
             alice.id,
         ),
         (
@@ -255,6 +264,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.IN_PROGRESS,
             TaskPriority.MEDIUM,
             today + timedelta(days=6),
+            Decimal("4.50"),
             bob.id,
         ),
         (
@@ -264,6 +274,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.TODO,
             TaskPriority.HIGH,
             today + timedelta(days=5),
+            Decimal("3.50"),
             alice.id,
         ),
         (
@@ -273,6 +284,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.TODO,
             TaskPriority.LOW,
             today + timedelta(days=10),
+            Decimal("2.00"),
             None,
         ),
         (
@@ -282,6 +294,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.DONE,
             TaskPriority.MEDIUM,
             today - timedelta(days=3),
+            Decimal("1.50"),
             bob.id,
         ),
         (
@@ -291,6 +304,7 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.TODO,
             TaskPriority.MEDIUM,
             today + timedelta(days=7),
+            Decimal("1.00"),
             bob.id,
         ),
         (
@@ -300,11 +314,21 @@ def seed_database(db: Session) -> dict[str, int]:
             TaskStatus.TODO,
             TaskPriority.URGENT,
             today + timedelta(days=2),
+            Decimal("2.50"),
             alice.id,
         ),
     ]
 
-    for project_id, title, description, status, priority, due_date, assignee_id in task_specs:
+    for (
+        project_id,
+        title,
+        description,
+        status,
+        priority,
+        due_date,
+        estimated_hours,
+        assignee_id,
+    ) in task_specs:
         _, created = _get_or_create_task(
             db,
             organization_id=demo_org.id,
@@ -314,6 +338,7 @@ def seed_database(db: Session) -> dict[str, int]:
             status=status,
             priority=priority,
             due_date=due_date,
+            estimated_hours=estimated_hours,
             assignee_id=assignee_id,
             actor_id=manager.id,
         )

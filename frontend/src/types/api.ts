@@ -2,7 +2,7 @@ export type UserRole = 'admin' | 'manager' | 'employee'
 export type ProjectStatus = 'active' | 'completed' | 'archived'
 export type TaskStatus = 'todo' | 'in_progress' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
-export type TaskSortBy = 'created_at' | 'priority' | 'due_date'
+export type TaskSortBy = 'created_at' | 'priority' | 'due_date' | 'estimated_hours'
 export type TaskActivityAction =
   | 'created'
   | 'updated'
@@ -89,6 +89,7 @@ export interface Task {
   status: TaskStatus
   priority: TaskPriority
   due_date: string | null
+  estimated_hours: number | null
   project_id: number
   assignee_id: number | null
   assignee: UserSummary | null
@@ -113,6 +114,7 @@ export interface TaskCreatePayload {
   status?: TaskStatus
   priority?: TaskPriority
   due_date?: string | null
+  estimated_hours?: number | null
   project_id: number
   assignee_id?: number | null
 }
@@ -123,6 +125,7 @@ export interface TaskUpdatePayload {
   status?: TaskStatus
   priority?: TaskPriority
   due_date?: string | null
+  estimated_hours?: number | null
   assignee_id?: number | null
 }
 
@@ -146,6 +149,8 @@ export interface Project {
   owner_id: number | null
   owner: UserSummary | null
   task_count: number
+  total_estimated_hours: number
+  remaining_estimated_hours: number
   status_counts: Record<TaskStatus, number>
   created_at: string
   updated_at: string
@@ -182,6 +187,8 @@ export interface DashboardSummary {
   total_tasks: number
   unassigned_tasks: number
   overdue_tasks: number
+  total_estimated_hours: number
+  remaining_estimated_hours: number
   tasks_by_status: Record<TaskStatus, number>
   employee_distribution: EmployeeTaskCount[]
   recent_projects: Project[]
