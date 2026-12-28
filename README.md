@@ -85,13 +85,25 @@ Open `http://localhost:5173`. Vite proxies `/api` requests to `http://127.0.0.1:
 ## Production Docker Deployment
 
 ```bash
-# Ensure .env contains a strong random SECRET_KEY (>= 32 chars)
-# Generate with: openssl rand -hex 32
+# 1. Create .env on your VM/server from the template
+cp .env.example .env
+
+# 2. Set a strong SECRET_KEY (>= 32 chars) and your server's origin in .env:
+#    SECRET_KEY=$(openssl rand -hex 32)
+#    CORS_ORIGINS=["http://YOUR_VM_IP"]        # add :WEB_PORT if not using port 80
+#    WEB_PORT=80                               # optional custom host port
+
+# 3. Build and start the full stack
 docker compose -f docker-compose.prod.yml up --build -d
+
+# 4. (Optional) Seed the 4 demo accounts & sample projects/tasks into a fresh DB
+docker compose -f docker-compose.prod.yml exec api python -m app.db.seed
 ```
 
 - Runs `alembic upgrade head` automatically before starting Uvicorn as a non-root user.
+- Demo data is **not** seeded automatically on production startup (by design) — either sign up at `/register` or run the seed command above.
 - Builds the React SPA into Nginx with gzip compression, basic security headers, SPA fallback, and `/api/` reverse proxy.
+- Both `backend/.dockerignore` and `frontend/.dockerignore` exclude local `.venv/`, `node_modules/`, `dist/`, caches, and `.env*` files so Linux builds stay fast and native binaries aren't overwritten.
 
 ---
 
