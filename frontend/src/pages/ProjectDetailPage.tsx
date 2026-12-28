@@ -220,8 +220,8 @@ export function ProjectDetailPage() {
 
   if (projectLoading) {
     return (
-      <div className="flex min-h-[20rem] items-center justify-center text-slate-500">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
+      <div className="flex min-h-[20rem] items-center justify-center text-stone-500">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-orange-700" />
         Loading project...
       </div>
     )
@@ -232,7 +232,7 @@ export function ProjectDetailPage() {
       <div className="space-y-4">
         <Link
           to="/projects"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-indigo-600"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-orange-700"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Projects
@@ -250,7 +250,7 @@ export function ProjectDetailPage() {
       <div className="space-y-4">
         <Link
           to="/projects"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-indigo-600"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 hover:text-orange-700"
         >
           <ArrowLeft className="h-4 w-4" />
           Projects
@@ -259,25 +259,25 @@ export function ProjectDetailPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">{project.name}</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-stone-900">{project.name}</h1>
               <ProjectStatusBadge status={project.status} />
             </div>
-            <p className="mt-1.5 text-sm text-slate-500">
+            <p className="mt-1.5 text-sm text-stone-500">
               {project.description || 'No description provided.'}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-500">
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-stone-500">
               <span>
                 Owner:{' '}
-                <span className="text-slate-800">{project.owner?.full_name ?? 'Unassigned'}</span>
+                <span className="text-stone-800">{project.owner?.full_name ?? 'Unassigned'}</span>
               </span>
-              <span className="text-slate-300">•</span>
+              <span className="text-stone-300">•</span>
               <span>Todo: {project.status_counts.todo ?? 0}</span>
               <span>In Progress: {project.status_counts.in_progress ?? 0}</span>
               <span>Completed: {project.status_counts.done ?? 0}</span>
               {project.total_estimated_hours > 0 && (
                 <>
-                  <span className="text-slate-300">•</span>
-                  <span className="font-semibold text-indigo-700">
+                  <span className="text-stone-300">•</span>
+                  <span className="font-semibold text-orange-800">
                     Est. remaining: {formatEstimate(project.remaining_estimated_hours, '0h')} /{' '}
                     {formatEstimate(project.total_estimated_hours, '0h')}
                   </span>
@@ -296,7 +296,7 @@ export function ProjectDetailPage() {
                     `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-tasks.csv`,
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
               >
                 <Download className="h-4 w-4" />
                 Export CSV
@@ -307,7 +307,7 @@ export function ProjectDetailPage() {
                 <button
                   type="button"
                   onClick={() => setEditProjectOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
                 >
                   <Pencil className="h-4 w-4" />
                   Edit
@@ -315,7 +315,7 @@ export function ProjectDetailPage() {
                 <button
                   type="button"
                   onClick={() => openCreateTask('todo')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
                 >
                   <Plus className="h-4 w-4" />
                   New Task
@@ -338,16 +338,16 @@ export function ProjectDetailPage() {
 
       {/* Controls toolbar */}
       <div className="space-y-2">
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-3 rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-xs xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-2.5">
             <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -transtone-y-1/2 text-stone-400" />
               <input
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search tasks..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/70 py-2 pr-3 pl-9 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
               />
             </div>
 
@@ -355,7 +355,7 @@ export function ProjectDetailPage() {
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => updateParam({ status: e.target.value || null, page: null })}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               <option value="">All statuses</option>
               {TASK_STATUSES.map((s) => (
@@ -369,7 +369,7 @@ export function ProjectDetailPage() {
               aria-label="Filter by priority"
               value={priorityFilter}
               onChange={(e) => updateParam({ priority: e.target.value || null, page: null })}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               <option value="">All priorities</option>
               {TASK_PRIORITIES.map((p) => (
@@ -383,7 +383,7 @@ export function ProjectDetailPage() {
               aria-label="Filter by assignee"
               value={assigneeFilter === '' ? '' : String(assigneeFilter)}
               onChange={(e) => updateParam({ assignee: e.target.value || null, page: null })}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               <option value="">All assignees</option>
               <option value="unassigned">Unassigned</option>
@@ -398,7 +398,7 @@ export function ProjectDetailPage() {
               aria-label="Sort tasks"
               value={sortOption}
               onChange={(e) => updateParam({ sort: e.target.value, page: null })}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               <option value="priority_desc">Priority: High → Low</option>
               <option value="priority_asc">Priority: Low → High</option>
@@ -423,7 +423,7 @@ export function ProjectDetailPage() {
                     page: null,
                   })
                 }}
-                className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
+                className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-50"
               >
                 Clear filters
               </button>
@@ -432,7 +432,7 @@ export function ProjectDetailPage() {
 
           {/* View toggle */}
           <div
-            className="inline-flex self-start rounded-xl bg-slate-100 p-1 xl:self-auto"
+            className="inline-flex self-start rounded-xl bg-stone-100 p-1 xl:self-auto"
             role="group"
             aria-label="Switch task view"
           >
@@ -441,8 +441,8 @@ export function ProjectDetailPage() {
               onClick={() => updateParam({ view: 'kanban' })}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                 viewMode === 'kanban'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-stone-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               <Columns3 className="h-3.5 w-3.5" />
@@ -453,8 +453,8 @@ export function ProjectDetailPage() {
               onClick={() => updateParam({ view: 'table' })}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                 viewMode === 'table'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-stone-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               <Table2 className="h-3.5 w-3.5" />
@@ -466,7 +466,7 @@ export function ProjectDetailPage() {
         {/* Subtle bar ONLY when switching search/filter/sort — never during Kanban drag */}
         <div className="h-0.5 w-full overflow-hidden rounded-full bg-transparent">
           {tasksFetching && tasksIsPlaceholder && (
-            <div className="h-full w-full animate-pulse rounded-full bg-indigo-500/65" />
+            <div className="h-full w-full animate-pulse rounded-full bg-orange-500/65" />
           )}
         </div>
       </div>
@@ -475,16 +475,16 @@ export function ProjectDetailPage() {
       {tasksLoading ? (
         <div className="grid animate-pulse grid-cols-1 gap-4 md:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-80 rounded-2xl border border-slate-200/80 bg-slate-100/70" />
+            <div key={i} className="h-80 rounded-2xl border border-stone-200/80 bg-stone-100/70" />
           ))}
         </div>
       ) : tasks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-          <Inbox className="h-10 w-10 text-slate-300" />
-          <h3 className="mt-3 text-base font-semibold text-slate-900">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
+          <Inbox className="h-10 w-10 text-stone-300" />
+          <h3 className="mt-3 text-base font-semibold text-stone-900">
             {hasActiveFilters ? 'No matching tasks' : 'No tasks yet'}
           </h3>
-          <p className="mt-1 max-w-sm text-sm text-slate-500">
+          <p className="mt-1 max-w-sm text-sm text-stone-500">
             {hasActiveFilters
               ? 'Try adjusting your search or filter selections.'
               : isManagerOrAdmin
@@ -495,7 +495,7 @@ export function ProjectDetailPage() {
             <button
               type="button"
               onClick={() => openCreateTask('todo')}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
             >
               <Plus className="h-4 w-4" />
               Create first task
@@ -529,8 +529,8 @@ export function ProjectDetailPage() {
           )}
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
-              <p className="text-xs text-slate-500">
+            <div className="flex items-center justify-between border-t border-stone-200/80 pt-3">
+              <p className="text-xs text-stone-500">
                 Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalTasks)} of{' '}
                 {totalTasks} tasks
               </p>
@@ -539,7 +539,7 @@ export function ProjectDetailPage() {
                   type="button"
                   disabled={page === 0}
                   onClick={() => updateParam({ page: String(page - 1) })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   Prev
@@ -548,7 +548,7 @@ export function ProjectDetailPage() {
                   type="button"
                   disabled={page + 1 >= totalPages}
                   onClick={() => updateParam({ page: String(page + 1) })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
                 >
                   Next
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -611,7 +611,7 @@ export function ProjectDetailPage() {
         onConfirm={handleConfirmDeleteProject}
         message={
           <>
-            Delete <span className="font-semibold text-slate-900">{project.name}</span>?
+            Delete <span className="font-semibold text-stone-900">{project.name}</span>?
           </>
         }
       />
@@ -626,7 +626,7 @@ export function ProjectDetailPage() {
         message={
           <>
             Are you sure you want to delete{' '}
-            <span className="font-semibold text-slate-900">{deleteTaskTarget?.title}</span>?
+            <span className="font-semibold text-stone-900">{deleteTaskTarget?.title}</span>?
           </>
         }
       />

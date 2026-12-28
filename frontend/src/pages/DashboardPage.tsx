@@ -18,20 +18,20 @@ function DashboardSkeleton() {
     <div className="animate-pulse space-y-6">
       <div className="flex items-end justify-between">
         <div className="space-y-2">
-          <div className="h-7 w-48 rounded-lg bg-slate-200" />
-          <div className="h-4 w-72 rounded-lg bg-slate-100" />
+          <div className="h-7 w-48 rounded-lg bg-stone-200" />
+          <div className="h-4 w-72 rounded-lg bg-stone-100" />
         </div>
-        <div className="h-9 w-32 rounded-xl bg-slate-200" />
+        <div className="h-9 w-32 rounded-xl bg-stone-200" />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-28 rounded-2xl border border-slate-200/80 bg-white p-5" />
+          <div key={i} className="h-28 rounded-2xl border border-stone-200/80 bg-white p-5" />
         ))}
       </div>
-      <div className="h-36 rounded-2xl border border-slate-200/80 bg-white p-6" />
+      <div className="h-36 rounded-2xl border border-stone-200/80 bg-white p-6" />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <div className="h-72 rounded-2xl border border-slate-200/80 bg-white xl:col-span-2" />
-        <div className="h-72 rounded-2xl border border-slate-200/80 bg-white" />
+        <div className="h-72 rounded-2xl border border-stone-200/80 bg-white xl:col-span-2" />
+        <div className="h-72 rounded-2xl border border-stone-200/80 bg-white" />
       </div>
     </div>
   )
@@ -64,7 +64,7 @@ export function DashboardPage() {
       value: dashboard.total_projects,
       sub: 'Across all statuses',
       icon: FolderKanban,
-      iconBg: 'bg-indigo-50 text-indigo-600',
+      iconBg: 'bg-orange-50 text-orange-700',
       to: '/projects',
     },
     {
@@ -72,7 +72,7 @@ export function DashboardPage() {
       value: dashboard.total_tasks,
       sub: `${dashboard.unassigned_tasks} unassigned`,
       icon: ListTodo,
-      iconBg: 'bg-slate-100 text-slate-700',
+      iconBg: 'bg-stone-100 text-stone-700',
       to: dashboard.recent_projects[0] ? `/projects/${dashboard.recent_projects[0].id}` : '/projects',
     },
     {
@@ -106,10 +106,10 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
             {user?.organization.name ?? 'Dashboard'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-stone-500">
             Welcome back{user ? `, ${user.full_name.split(' ')[0]}` : ''}. Overview of work across
             projects and team members.
           </p>
@@ -123,7 +123,7 @@ export function DashboardPage() {
           )}
           <Link
             to="/projects"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
           >
             View Projects
             <ArrowRight className="h-4 w-4" />
@@ -133,23 +133,23 @@ export function DashboardPage() {
 
       {/* Onboarding callout for brand-new workspaces */}
       {dashboard.total_projects === 0 && (
-        <section className="flex flex-col gap-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <section className="flex flex-col gap-4 rounded-2xl border border-orange-200 bg-orange-50/75 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Your workspace is ready</h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <h2 className="text-base font-semibold text-stone-900">Your workspace is ready</h2>
+            <p className="mt-1 text-sm text-stone-600">
               Start by adding your teammates and creating your first project.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Link
               to="/team"
-              className="rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+              className="rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-50"
             >
               Add Team Members
             </Link>
             <Link
               to="/projects"
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+              className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
             >
               Create First Project
             </Link>
@@ -163,15 +163,15 @@ export function DashboardPage() {
           <Link
             key={label}
             to={to}
-            className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:border-indigo-200 hover:shadow-sm"
+            className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-xs transition-all hover:border-orange-200 hover:shadow-sm"
           >
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
                   {label}
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
-                <p className="mt-1 text-xs text-slate-500">{sub}</p>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-stone-900">{value}</p>
+                <p className="mt-1 text-xs text-stone-500">{sub}</p>
               </div>
               <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${iconBg}`}>
                 <Icon className="h-5 w-5" />
@@ -182,16 +182,16 @@ export function DashboardPage() {
       </div>
 
       {/* Status breakdown bar */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+      <section className="rounded-2xl border border-stone-200/80 bg-white p-6 shadow-xs">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Task Status Breakdown</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base font-semibold text-stone-900">Task Status Breakdown</h2>
+          <p className="text-xs text-stone-500">
             {totalTasks} total tasks
             {dashboard.total_estimated_hours > 0 && (
               <span>
                 {' '}
                 • Est. remaining:{' '}
-                <strong className="font-semibold text-slate-700">
+                <strong className="font-semibold text-stone-700">
                   {formatEstimate(dashboard.remaining_estimated_hours, '0h')}
                 </strong>{' '}
                 of {formatEstimate(dashboard.total_estimated_hours, '0h')}
@@ -200,12 +200,12 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="mt-4 flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="mt-4 flex h-3.5 w-full overflow-hidden rounded-full bg-stone-100">
           {totalTasks > 0 && (
             <>
               <div
                 style={{ width: `${(todoCount / totalTasks) * 100}%` }}
-                className="bg-slate-400 transition-all duration-300"
+                className="bg-stone-400 transition-all duration-300"
                 title={`Todo: ${todoCount}`}
               />
               <div
@@ -224,21 +224,21 @@ export function DashboardPage() {
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
-            { label: 'Todo', count: todoCount, dot: 'bg-slate-400' },
+            { label: 'Todo', count: todoCount, dot: 'bg-stone-400' },
             { label: 'In Progress', count: inProgressCount, dot: 'bg-amber-400' },
             { label: 'Completed', count: doneCount, dot: 'bg-emerald-500' },
           ].map((item) => (
             <div
               key={item.label}
-              className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
+              className="flex items-center justify-between rounded-xl border border-stone-100 bg-stone-50/70 px-4 py-3"
             >
               <div className="flex items-center gap-2.5">
                 <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
-                <span className="text-sm font-medium text-slate-700">{item.label}</span>
+                <span className="text-sm font-medium text-stone-700">{item.label}</span>
               </div>
               <div className="text-right">
-                <span className="text-sm font-bold text-slate-900">{item.count}</span>
-                <span className="ml-1.5 text-xs text-slate-500">({pct(item.count)}%)</span>
+                <span className="text-sm font-bold text-stone-900">{item.count}</span>
+                <span className="ml-1.5 text-xs text-stone-500">({pct(item.count)}%)</span>
               </div>
             </div>
           ))}
@@ -247,20 +247,20 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {/* Employee Task Distribution */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white shadow-xs xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <section className="rounded-2xl border border-stone-200/80 bg-white shadow-xs xl:col-span-2">
+          <div className="flex items-center justify-between border-b border-stone-100 px-6 py-4">
             <div className="flex items-center gap-2">
-              <Users className="h-4.5 w-4.5 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <Users className="h-4.5 w-4.5 text-orange-700" />
+              <h2 className="text-base font-semibold text-stone-900">
                 Employee Task Distribution
               </h2>
             </div>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-stone-500">
               {dashboard.employee_distribution.length} members
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-stone-100">
             {dashboard.employee_distribution.map((member) => (
               <div key={member.user_id} className="px-6 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -268,8 +268,8 @@ export function DashboardPage() {
                     <div
                       className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold ${
                         member.is_active
-                          ? 'bg-indigo-100 text-indigo-700'
-                          : 'bg-slate-100 text-slate-400'
+                          ? 'bg-orange-100 text-orange-800'
+                          : 'bg-stone-100 text-stone-400'
                       }`}
                     >
                       {getInitials(member.full_name)}
@@ -278,37 +278,37 @@ export function DashboardPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p
                           className={`text-sm font-semibold ${
-                            member.is_active ? 'text-slate-900' : 'text-slate-400 line-through'
+                            member.is_active ? 'text-stone-900' : 'text-stone-400 line-through'
                           }`}
                         >
                           {member.full_name}
                         </p>
                         <RoleBadge role={member.role} />
                         {!member.is_active && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                          <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500">
                             Inactive
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500">{member.email}</p>
+                      <p className="text-xs text-stone-500">{member.email}</p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-stone-600">
                     <span>Todo: {member.todo}</span>
                     <span>In Prog: {member.in_progress}</span>
                     <span>Done: {member.done}</span>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-900">
+                    <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-semibold text-stone-900">
                       {member.total_tasks} total
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-stone-100">
                   {member.total_tasks > 0 && (
                     <>
                       <div
                         style={{ width: `${(member.todo / maxEmployeeTasks) * 100}%` }}
-                        className="bg-slate-400 transition-all duration-300"
+                        className="bg-stone-400 transition-all duration-300"
                       />
                       <div
                         style={{ width: `${(member.in_progress / maxEmployeeTasks) * 100}%` }}
@@ -327,14 +327,14 @@ export function DashboardPage() {
         </section>
 
         {/* Recent Projects (loaded inside /dashboard — single request) */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-            <h2 className="text-base font-semibold text-slate-900">Recent Projects</h2>
-            <Link to="/projects" className="text-xs font-semibold text-indigo-600 hover:underline">
+        <section className="rounded-2xl border border-stone-200/80 bg-white shadow-xs">
+          <div className="flex items-center justify-between border-b border-stone-100 px-6 py-4">
+            <h2 className="text-base font-semibold text-stone-900">Recent Projects</h2>
+            <Link to="/projects" className="text-xs font-semibold text-orange-700 hover:underline">
               See all
             </Link>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-stone-100">
             {dashboard.recent_projects.map((project) => {
               const done = project.status_counts?.done ?? 0
               const progressPct =
@@ -343,20 +343,20 @@ export function DashboardPage() {
                 <Link
                   key={project.id}
                   to={`/projects/${project.id}`}
-                  className="block px-6 py-3.5 transition-colors hover:bg-slate-50"
+                  className="block px-6 py-3.5 transition-colors hover:bg-stone-50"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <p className="truncate text-sm font-medium text-slate-900">{project.name}</p>
+                    <p className="truncate text-sm font-medium text-stone-900">{project.name}</p>
                     <ProjectStatusBadge status={project.status} />
                   </div>
                   <div className="mt-2 flex items-center gap-2.5">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
                       <div
                         style={{ width: `${progressPct}%` }}
                         className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                       />
                     </div>
-                    <span className="text-[11px] font-medium text-slate-500">
+                    <span className="text-[11px] font-medium text-stone-500">
                       {done}/{project.task_count} done
                     </span>
                   </div>
@@ -364,7 +364,7 @@ export function DashboardPage() {
               )
             })}
             {dashboard.recent_projects.length === 0 && (
-              <p className="px-6 py-8 text-center text-sm text-slate-400">No projects yet.</p>
+              <p className="px-6 py-8 text-center text-sm text-stone-400">No projects yet.</p>
             )}
           </div>
         </section>

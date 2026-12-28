@@ -32,7 +32,7 @@ import type { Task, TaskStatus } from '../types/api'
 import { PriorityBadge } from './Badges'
 
 const COLUMN_ACCENTS: Record<TaskStatus, string> = {
-  todo: 'bg-slate-400',
+  todo: 'bg-stone-400',
   in_progress: 'bg-amber-400',
   done: 'bg-emerald-500',
 }
@@ -95,8 +95,8 @@ function TaskCardContent({
       }}
       className={`group select-none rounded-xl border bg-white p-3.5 transition-[border-color,box-shadow] duration-150 ${
         isOverlay
-          ? 'scale-[1.03] rotate-[1.4deg] cursor-grabbing border-indigo-300/90 shadow-[0_18px_40px_-10px_rgba(15,23,42,0.28)] ring-2 ring-indigo-500/20'
-          : 'cursor-pointer border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
+          ? 'scale-[1.03] rotate-[1.4deg] cursor-grabbing border-orange-400/90 shadow-[0_18px_40px_-10px_rgba(15,23,42,0.28)] ring-2 ring-orange-600/25'
+          : 'cursor-pointer border-stone-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-stone-300 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -118,7 +118,7 @@ function TaskCardContent({
                   e.stopPropagation()
                   onEdit?.(task)
                 }}
-                className="rounded-md p-1 text-slate-400 transition-opacity hover:bg-slate-100 hover:text-indigo-600 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                className="rounded-md p-1 text-stone-400 transition-opacity hover:bg-stone-100 hover:text-orange-700 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                 aria-label={`Edit ${task.title}`}
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -129,7 +129,7 @@ function TaskCardContent({
                   e.stopPropagation()
                   onDelete?.(task)
                 }}
-                className="rounded-md p-1 text-slate-400 transition-opacity hover:bg-rose-50 hover:text-rose-600 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                className="rounded-md p-1 text-stone-400 transition-opacity hover:bg-rose-50 hover:text-rose-600 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                 aria-label={`Delete ${task.title}`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -137,26 +137,26 @@ function TaskCardContent({
             </>
           )}
           {canDrag ? (
-            <GripVertical className="h-4 w-4 text-slate-300" aria-hidden="true" />
+            <GripVertical className="h-4 w-4 text-stone-300" aria-hidden="true" />
           ) : (
             <Lock
-              className="h-3.5 w-3.5 text-slate-400"
+              className="h-3.5 w-3.5 text-stone-400"
               aria-label="Assigned to another teammate"
             />
           )}
         </div>
       </div>
 
-      <h4 className="mt-2.5 text-sm font-semibold text-slate-900">{task.title}</h4>
+      <h4 className="mt-2.5 text-sm font-semibold text-stone-900">{task.title}</h4>
       {task.description && (
-        <p className="mt-1 line-clamp-2 text-xs text-slate-500">{task.description}</p>
+        <p className="mt-1 line-clamp-2 text-xs text-stone-500">{task.description}</p>
       )}
 
-      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-              overdue ? 'text-rose-600' : dueSoon ? 'text-amber-600' : 'text-slate-500'
+              overdue ? 'text-rose-600' : dueSoon ? 'text-amber-600' : 'text-stone-500'
             }`}
           >
             <Calendar className="h-3 w-3 opacity-80" />
@@ -165,9 +165,9 @@ function TaskCardContent({
           {task.estimated_hours !== null && task.estimated_hours !== undefined && (
             <span
               title="Estimated time to complete"
-              className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
+              className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600"
             >
-              <Clock className="h-2.5 w-2.5 text-slate-500" />
+              <Clock className="h-2.5 w-2.5 text-stone-500" />
               {formatEstimate(task.estimated_hours)}
             </span>
           )}
@@ -175,12 +175,12 @@ function TaskCardContent({
         {task.assignee ? (
           <span
             title={task.assignee.full_name}
-            className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-semibold text-indigo-700"
+            className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800"
           >
             {getInitials(task.assignee.full_name)}
           </span>
         ) : (
-          <span className="text-[11px] text-slate-400 italic">Unassigned</span>
+          <span className="text-[11px] text-stone-400 italic">Unassigned</span>
         )}
       </div>
     </div>
@@ -191,7 +191,7 @@ function DropPlaceholderSlot({ heightHint }: { heightHint: number }) {
   return (
     <div
       style={{ minHeight: Math.max(88, Math.min(heightHint, 180)) }}
-      className="animate-slot-expand rounded-xl border-2 border-dashed border-indigo-400/75 bg-indigo-100/45 transition-all"
+      className="animate-slot-expand rounded-xl border-2 border-dashed border-orange-500/70 bg-orange-100/50 transition-all"
       aria-hidden="true"
     />
   )
@@ -226,7 +226,7 @@ function DraggableTaskCard({
     return (
       <div
         ref={setNodeRef}
-        className="min-h-[96px] rounded-xl border-2 border-dashed border-slate-300/90 bg-slate-200/40"
+        className="min-h-[96px] rounded-xl border-2 border-dashed border-stone-300/90 bg-stone-200/40"
         aria-hidden="true"
       />
     )
@@ -288,15 +288,15 @@ function KanbanColumn({
       ref={setNodeRef}
       className={`flex min-h-[26rem] flex-col rounded-2xl border p-3 transition-[background-color,border-color,box-shadow] duration-150 ${
         isTargetColumn
-          ? 'border-indigo-400/80 bg-indigo-50/75 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.18)]'
-          : 'border-slate-200/75 bg-slate-100/75'
+          ? 'border-orange-500/75 bg-orange-50/75 shadow-[inset_0_0_0_1px_rgba(194,65,12,0.18)]'
+          : 'border-stone-200/80 bg-[#F2F0EB]'
       }`}
     >
       <div className="mb-3 flex items-center justify-between px-1.5 pt-0.5">
         <div className="flex items-center gap-2">
           <span className={`h-2.5 w-2.5 rounded-full ${COLUMN_ACCENTS[status]}`} />
-          <h3 className="text-[13px] font-semibold text-slate-800">{TASK_STATUS_LABELS[status]}</h3>
-          <span className="rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200/80">
+          <h3 className="text-[13px] font-semibold text-stone-800">{TASK_STATUS_LABELS[status]}</h3>
+          <span className="rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-stone-600 ring-1 ring-stone-200/80">
             {displayCount}
           </span>
         </div>
@@ -304,7 +304,7 @@ function KanbanColumn({
           <button
             type="button"
             onClick={() => onQuickAdd(status)}
-            className="rounded-lg p-1 text-slate-500 transition-colors hover:bg-white hover:text-indigo-600"
+            className="rounded-lg p-1 text-stone-500 transition-colors hover:bg-white hover:text-orange-700"
             aria-label={`Add task to ${TASK_STATUS_LABELS[status]}`}
           >
             <Plus className="h-4 w-4" />
@@ -332,7 +332,7 @@ function KanbanColumn({
         })}
 
         {tasks.length === 0 && !showDropSlot && (
-          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-300/80 px-4 py-8 text-center text-xs text-slate-400">
+          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-stone-300/80 px-4 py-8 text-center text-xs text-stone-400">
             Drop tasks here
           </div>
         )}

@@ -26,8 +26,8 @@ const RegisterPage = lazy(() =>
 
 function PageFallback() {
   return (
-    <div className="flex min-h-[16rem] items-center justify-center text-sm text-slate-500">
-      <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
+    <div className="flex min-h-[16rem] items-center justify-center text-sm text-stone-500">
+      <Loader2 className="mr-2 h-4 w-4 animate-spin text-orange-700" />
       Loading...
     </div>
   )
@@ -39,8 +39,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-500">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] text-stone-500">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-orange-700" />
         Loading session...
       </div>
     )

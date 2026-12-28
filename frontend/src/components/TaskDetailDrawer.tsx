@@ -106,7 +106,7 @@ export function TaskDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-slate-900/35 backdrop-blur-[1px]"
+      className="fixed inset-0 z-40 flex justify-end bg-stone-900/35 backdrop-blur-[1px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -115,7 +115,7 @@ export function TaskDetailDrawer({
       aria-labelledby={titleId}
     >
       <aside className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
+        <header className="flex items-start justify-between gap-3 border-b border-stone-100 px-6 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <PriorityBadge priority={task.priority} />
@@ -132,14 +132,14 @@ export function TaskDetailDrawer({
                 </span>
               )}
             </div>
-            <h2 id={titleId} className="mt-2 text-lg font-semibold text-slate-900">
+            <h2 id={titleId} className="mt-2 text-lg font-semibold text-stone-900">
               {task.title}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-600"
             aria-label="Close task details"
           >
             <X className="h-5 w-5" />
@@ -148,9 +148,9 @@ export function TaskDetailDrawer({
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {/* Quick metadata */}
-          <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 sm:grid-cols-2">
             <div>
-              <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              <p className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                 Status
               </p>
               <div className="mt-1.5">
@@ -159,7 +159,7 @@ export function TaskDetailDrawer({
                     aria-label="Change task status"
                     value={task.status}
                     onChange={(e) => onStatusChange(task.id, e.target.value as TaskStatus)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
                   >
                     {TASK_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -174,45 +174,45 @@ export function TaskDetailDrawer({
             </div>
 
             <div>
-              <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              <p className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                 Due Date
               </p>
               <p
                 className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium ${
-                  overdue ? 'text-rose-700' : 'text-slate-700'
+                  overdue ? 'text-rose-700' : 'text-stone-700'
                 }`}
               >
-                <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                <Calendar className="h-3.5 w-3.5 text-stone-400" />
                 {formatDate(task.due_date)}
               </p>
             </div>
 
             <div>
-              <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              <p className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                 Estimated Time
               </p>
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
-                <Clock className="h-3.5 w-3.5 text-slate-400" />
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-stone-700">
+                <Clock className="h-3.5 w-3.5 text-stone-400" />
                 {formatEstimate(task.estimated_hours)}
               </p>
             </div>
 
             <div>
-              <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              <p className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                 Assignee
               </p>
               {task.assignee ? (
                 <div className="mt-1.5 flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-semibold text-indigo-700">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800">
                     {getInitials(task.assignee.full_name)}
                   </span>
                   <div>
-                    <p className="text-sm font-medium text-slate-900">{task.assignee.full_name}</p>
-                    <p className="text-xs text-slate-500">{task.assignee.email}</p>
+                    <p className="text-sm font-medium text-stone-900">{task.assignee.full_name}</p>
+                    <p className="text-xs text-stone-500">{task.assignee.email}</p>
                   </div>
                 </div>
               ) : (
-                <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-500 italic">
+                <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-stone-500 italic">
                   <UserIcon className="h-3.5 w-3.5" />
                   Unassigned
                 </p>
@@ -222,10 +222,10 @@ export function TaskDetailDrawer({
 
           {/* Description */}
           <section>
-            <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <h3 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
               Description
             </h3>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
               {task.description || 'No description provided.'}
             </p>
           </section>
@@ -233,26 +233,26 @@ export function TaskDetailDrawer({
           {/* Activity Log */}
           <section>
             <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-indigo-600" />
-              <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <History className="h-4 w-4 text-orange-700" />
+              <h3 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
                 Activity
               </h3>
             </div>
 
             {activityLoading ? (
-              <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+              <div className="mt-3 flex items-center gap-2 text-xs text-stone-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-700" />
                 Loading history...
               </div>
             ) : activity.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-400">No activity recorded yet.</p>
+              <p className="mt-3 text-xs text-stone-400">No activity recorded yet.</p>
             ) : (
-              <ol className="mt-3 space-y-3 border-l-2 border-slate-100 pl-4">
+              <ol className="mt-3 space-y-3 border-l-2 border-stone-100 pl-4">
                 {activity.map((entry) => (
                   <li key={entry.id} className="relative text-xs">
-                    <span className="absolute top-1 -left-[21px] h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-400" />
-                    <p className="font-medium text-slate-800">{formatActivityText(entry)}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
+                    <span className="absolute top-1 -left-[21px] h-2.5 w-2.5 rounded-full border-2 border-white bg-orange-500" />
+                    <p className="font-medium text-stone-800">{formatActivityText(entry)}</p>
+                    <p className="mt-0.5 text-[11px] text-stone-400">
                       {formatRelativeTime(entry.created_at)}
                     </p>
                   </li>
@@ -263,7 +263,7 @@ export function TaskDetailDrawer({
         </div>
 
         {canManageTasks && (
-          <footer className="flex items-center justify-between gap-2 border-t border-slate-100 px-6 py-3.5">
+          <footer className="flex items-center justify-between gap-2 border-t border-stone-100 px-6 py-3.5">
             <button
               type="button"
               onClick={() => onDelete(task)}
@@ -275,7 +275,7 @@ export function TaskDetailDrawer({
             <button
               type="button"
               onClick={() => onEdit(task)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
             >
               <Pencil className="h-3.5 w-3.5" />
               Edit Task

@@ -7,32 +7,32 @@ import {
 } from '../lib/format'
 
 const TASK_STATUS_STYLES: Record<TaskStatus, string> = {
-  todo: 'bg-slate-100 text-slate-700 ring-slate-200',
-  in_progress: 'bg-amber-50 text-amber-700 ring-amber-200',
-  done: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  todo: 'bg-stone-100 text-stone-700 ring-stone-200/90',
+  in_progress: 'bg-amber-50 text-amber-800 ring-amber-200/90',
+  done: 'bg-emerald-50 text-emerald-800 ring-emerald-200/90',
 }
 
 const TASK_PRIORITY_STYLES: Record<TaskPriority, string> = {
-  low: 'bg-slate-100 text-slate-600 ring-slate-200',
-  medium: 'bg-sky-50 text-sky-700 ring-sky-200',
-  high: 'bg-orange-50 text-orange-700 ring-orange-200',
-  urgent: 'bg-rose-50 text-rose-700 ring-rose-200',
+  low: 'bg-stone-100 text-stone-600 ring-stone-200/90',
+  medium: 'bg-yellow-50 text-yellow-800 ring-yellow-200/90',
+  high: 'bg-orange-50 text-orange-800 ring-orange-200/90',
+  urgent: 'bg-rose-50 text-rose-800 ring-rose-200/90',
 }
 
 const PROJECT_STATUS_STYLES: Record<ProjectStatus, string> = {
-  active: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  completed: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  archived: 'bg-slate-100 text-slate-600 ring-slate-200',
+  active: 'bg-orange-50 text-orange-800 ring-orange-200/90',
+  completed: 'bg-emerald-50 text-emerald-800 ring-emerald-200/90',
+  archived: 'bg-stone-100 text-stone-600 ring-stone-200/90',
 }
 
 const ROLE_STYLES: Record<UserRole, string> = {
-  admin: 'bg-violet-50 text-violet-700 ring-violet-200',
-  manager: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  employee: 'bg-slate-100 text-slate-700 ring-slate-200',
+  admin: 'bg-stone-900 text-stone-50 ring-stone-900',
+  manager: 'bg-orange-50 text-orange-800 ring-orange-200/90',
+  employee: 'bg-stone-100 text-stone-700 ring-stone-200/90',
 }
 
 const baseBadge =
-  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
+  'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ring-inset'
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   return <span className={`${baseBadge} ${TASK_STATUS_STYLES[status]}`}>{TASK_STATUS_LABELS[status]}</span>

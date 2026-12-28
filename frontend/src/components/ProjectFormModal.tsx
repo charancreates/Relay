@@ -82,7 +82,7 @@ export function ProjectFormModal({
         )}
 
         <div>
-          <label htmlFor="project-name" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="project-name" className="block text-sm font-medium text-stone-700">
             Name
           </label>
           <input
@@ -92,12 +92,12 @@ export function ProjectFormModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Relay Mobile App"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="project-desc" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="project-desc" className="block text-sm font-medium text-stone-700">
             Description
           </label>
           <textarea
@@ -106,20 +106,20 @@ export function ProjectFormModal({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Optional summary of scope and goals..."
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="project-status" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="project-status" className="block text-sm font-medium text-stone-700">
               Status
             </label>
             <select
               id="project-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               {PROJECT_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -130,14 +130,14 @@ export function ProjectFormModal({
           </div>
 
           <div>
-            <label htmlFor="project-owner" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="project-owner" className="block text-sm font-medium text-stone-700">
               Owner
             </label>
             <select
               id="project-owner"
               value={ownerId}
               onChange={(e) => setOwnerId(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
               <option value="">Unassigned</option>
               {users.map((u) => (
@@ -153,14 +153,14 @@ export function ProjectFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+            className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 disabled:opacity-60"
           >
             {isSubmitting ? 'Saving...' : initialProject ? 'Save Changes' : 'Create Project'}
           </button>

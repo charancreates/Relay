@@ -31,10 +31,10 @@ export function TaskTable({
   onDelete,
 }: TaskTableProps) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+    <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-xs">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead className="bg-slate-50/80 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+        <table className="min-w-full divide-y divide-stone-200 text-left text-sm">
+          <thead className="bg-stone-50/80 text-xs font-semibold tracking-wider text-stone-500 uppercase">
             <tr>
               <th className="px-5 py-3.5">Task</th>
               <th className="px-4 py-3.5">Status</th>
@@ -45,7 +45,7 @@ export function TaskTable({
               {canManageTasks && <th className="px-4 py-3.5 text-right">Actions</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-stone-100">
             {tasks.map((task) => {
               const canChangeStatus = canManageTasks || task.assignee_id === currentUserId
               const overdue = isTaskOverdue(task)
@@ -54,12 +54,12 @@ export function TaskTable({
                 <tr
                   key={task.id}
                   onClick={() => onSelect(task)}
-                  className="cursor-pointer transition-colors hover:bg-indigo-50/40"
+                  className="cursor-pointer transition-colors hover:bg-orange-50/45"
                 >
                   <td className="max-w-sm px-5 py-3.5">
-                    <p className="font-medium text-slate-900">{task.title}</p>
+                    <p className="font-medium text-stone-900">{task.title}</p>
                     {task.description && (
-                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                      <p className="mt-0.5 line-clamp-1 text-xs text-stone-500">
                         {task.description}
                       </p>
                     )}
@@ -73,7 +73,7 @@ export function TaskTable({
                         aria-label={`Status for ${task.title}`}
                         value={task.status}
                         onChange={(e) => onStatusChange(task.id, e.target.value as TaskStatus)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                        className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
                       >
                         {TASK_STATUSES.map((s) => (
                           <option key={s} value={s}>
@@ -85,7 +85,7 @@ export function TaskTable({
                       <div className="inline-flex items-center gap-1.5">
                         <TaskStatusBadge status={task.status} />
                         <Lock
-                          className="h-3.5 w-3.5 text-slate-400"
+                          className="h-3.5 w-3.5 text-stone-400"
                           aria-label="Only assigned user or manager can change status"
                         />
                       </div>
@@ -97,29 +97,29 @@ export function TaskTable({
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     {task.assignee ? (
                       <div className="flex items-center gap-2">
-                        <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-semibold text-indigo-700">
+                        <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800">
                           {getInitials(task.assignee.full_name)}
                         </span>
-                        <span className="text-slate-700">{task.assignee.full_name}</span>
+                        <span className="text-stone-700">{task.assignee.full_name}</span>
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-400 italic">Unassigned</span>
+                      <span className="text-xs text-stone-400 italic">Unassigned</span>
                     )}
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     {task.estimated_hours !== null && task.estimated_hours !== undefined ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-700">
+                        <Clock className="h-3.5 w-3.5 text-stone-400" />
                         {formatEstimate(task.estimated_hours)}
                       </span>
                     ) : (
-                      <span className="text-xs text-slate-400">—</span>
+                      <span className="text-xs text-stone-400">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <span
                       className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                        overdue ? 'text-rose-600' : dueSoon ? 'text-amber-600' : 'text-slate-600'
+                        overdue ? 'text-rose-600' : dueSoon ? 'text-amber-600' : 'text-stone-600'
                       }`}
                     >
                       {overdue ? (
@@ -139,7 +139,7 @@ export function TaskTable({
                         <button
                           type="button"
                           onClick={() => onEdit(task)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                          className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-orange-700"
                           aria-label={`Edit ${task.title}`}
                         >
                           <Pencil className="h-4 w-4" />
@@ -147,7 +147,7 @@ export function TaskTable({
                         <button
                           type="button"
                           onClick={() => onDelete(task)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded-lg p-1.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600"
                           aria-label={`Delete ${task.title}`}
                         >
                           <Trash2 className="h-4 w-4" />
