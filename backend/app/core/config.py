@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Relay API"
     API_V1_PREFIX: str = "/api/v1"
     ENVIRONMENT: str = "development"
+    ENABLE_API_DOCS: bool = True
     LOG_LEVEL: str = "INFO"
 
     DATABASE_URL: str = "postgresql://relay:relay_dev_password@localhost:5432/relay"

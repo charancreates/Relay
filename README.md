@@ -56,7 +56,8 @@ uvicorn app.main:app --reload
 ```
 
 - API base URL: `http://127.0.0.1:8000/api/v1`
-- Interactive Swagger docs: `http://127.0.0.1:8000/docs`
+- Interactive Swagger docs: `http://127.0.0.1:8000/api/v1/docs` (and `http://<VM_IP>/api/v1/docs` behind Nginx — set `ENABLE_API_DOCS=false` to disable in public production)
+- ReDoc: `http://127.0.0.1:8000/api/v1/redoc`
 - OpenAPI JSON: `http://127.0.0.1:8000/api/v1/openapi.json`
 
 ### 3. Frontend Setup

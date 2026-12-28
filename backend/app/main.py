@@ -35,10 +35,13 @@ def _build_error_payload(
 
 
 def create_app() -> FastAPI:
+    docs_enabled = settings.ENABLE_API_DOCS
     application = FastAPI(
         title=settings.PROJECT_NAME,
         version="1.1.0",
-        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
+        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json" if docs_enabled else None,
+        docs_url=f"{settings.API_V1_PREFIX}/docs" if docs_enabled else None,
+        redoc_url=f"{settings.API_V1_PREFIX}/redoc" if docs_enabled else None,
     )
 
     application.add_middleware(RequestContextMiddleware)
