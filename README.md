@@ -258,6 +258,25 @@ npm run build
 
 ---
 
-## Screenshots / Demo
+## Screenshots
 
-_Add screenshots or a short screen recording covering Login, Dashboard, Projects, Kanban drag-and-drop, Task Detail drawer + Activity log, and Team management before final submission._
+### Dashboard
+![Relay Dashboard](docs/screenshots/02-dashboard.png)
+
+### Project Kanban Board
+![Project Kanban Board](docs/screenshots/04-kanban.png)
+
+### Task Detail Drawer & Activity Log
+![Task Detail Drawer](docs/screenshots/05-task-drawer.png)
+
+### Cross-Project All Tasks
+![All Tasks View](docs/screenshots/06-all-tasks.png)
+
+### Projects
+![Projects List](docs/screenshots/03-projects.png)
+
+### Team Management
+![Team Management](docs/screenshots/07-team.png)
+
+### Login
+![Login Page](docs/screenshots/01-login.png)
