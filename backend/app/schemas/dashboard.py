@@ -21,6 +21,8 @@ class DashboardSummaryResponse(BaseModel):
     total_tasks: int
     unassigned_tasks: int
     overdue_tasks: int
+    total_estimated_hours: float = 0.0
+    remaining_estimated_hours: float = 0.0
     tasks_by_status: dict[str, int]
     employee_distribution: list[EmployeeTaskCount]
     recent_projects: list[ProjectResponse]

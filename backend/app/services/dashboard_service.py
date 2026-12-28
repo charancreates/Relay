@@ -28,6 +28,8 @@ class DashboardService:
             total_tasks=aggregates.total_tasks,
             unassigned_tasks=aggregates.unassigned_tasks,
             overdue_tasks=aggregates.overdue_tasks,
+            total_estimated_hours=aggregates.total_estimated_hours,
+            remaining_estimated_hours=aggregates.remaining_estimated_hours,
             tasks_by_status=aggregates.tasks_by_status,
             employee_distribution=[
                 EmployeeTaskCount(
@@ -44,7 +46,7 @@ class DashboardService:
                 for row in employee_rows
             ],
             recent_projects=[
-                ProjectService.to_response(project, counts)
-                for project, counts in recent_rows
+                ProjectService.to_response(project, metrics)
+                for project, metrics in recent_rows
             ],
         )

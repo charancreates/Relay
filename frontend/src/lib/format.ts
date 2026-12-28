@@ -85,8 +85,27 @@ function escapeCsvCell(value: string | null | undefined): string {
   return `"${safe.replace(/"/g, '""')}"`
 }
 
+export function formatEstimate(hours: number | null | undefined, emptyLabel = 'No estimate'): string {
+  if (hours === null || hours === undefined || hours <= 0) return emptyLabel
+  const totalMinutes = Math.round(hours * 60)
+  const wholeHours = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
+  if (wholeHours === 0) return `${mins}m`
+  if (mins === 0) return `${wholeHours}h`
+  return `${wholeHours}h ${mins}m`
+}
+
 export function exportTasksCsv(tasks: Task[], filename: string): void {
-  const headers = ['ID', 'Title', 'Status', 'Priority', 'Assignee', 'Due Date', 'Description']
+  const headers = [
+    'ID',
+    'Title',
+    'Status',
+    'Priority',
+    'Assignee',
+    'Due Date',
+    'Estimated Hours',
+    'Description',
+  ]
   const rows = tasks.map((task) =>
     [
       String(task.id),
@@ -95,6 +114,9 @@ export function exportTasksCsv(tasks: Task[], filename: string): void {
       TASK_PRIORITY_LABELS[task.priority],
       task.assignee?.full_name ?? 'Unassigned',
       task.due_date ?? '',
+      task.estimated_hours !== null && task.estimated_hours !== undefined
+        ? String(task.estimated_hours)
+        : '',
       task.description ?? '',
     ]
       .map(escapeCsvCell)

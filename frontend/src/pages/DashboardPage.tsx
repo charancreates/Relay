@@ -11,7 +11,7 @@ import {
 import { ProjectStatusBadge, RoleBadge } from '../components/Badges'
 import { useDashboard } from '../hooks/useDashboard'
 import { useAuth } from '../lib/auth'
-import { getInitials } from '../lib/format'
+import { formatEstimate, getInitials } from '../lib/format'
 
 function DashboardSkeleton() {
   return (
@@ -185,7 +185,19 @@ export function DashboardPage() {
       <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-base font-semibold text-slate-900">Task Status Breakdown</h2>
-          <p className="text-xs text-slate-500">{totalTasks} total tasks</p>
+          <p className="text-xs text-slate-500">
+            {totalTasks} total tasks
+            {dashboard.total_estimated_hours > 0 && (
+              <span>
+                {' '}
+                • Est. remaining:{' '}
+                <strong className="font-semibold text-slate-700">
+                  {formatEstimate(dashboard.remaining_estimated_hours, '0h')}
+                </strong>{' '}
+                of {formatEstimate(dashboard.total_estimated_hours, '0h')}
+              </span>
+            )}
+          </p>
         </div>
 
         <div className="mt-4 flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100">

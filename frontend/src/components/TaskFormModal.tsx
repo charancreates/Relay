@@ -32,6 +32,7 @@ export function TaskFormModal({
   const [status, setStatus] = useState<TaskStatus>(defaultStatus)
   const [priority, setPriority] = useState<TaskPriority>('medium')
   const [dueDate, setDueDate] = useState('')
+  const [estimatedHours, setEstimatedHours] = useState('')
   const [assigneeId, setAssigneeId] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -42,6 +43,11 @@ export function TaskFormModal({
     setStatus(initialTask?.status ?? defaultStatus)
     setPriority(initialTask?.priority ?? 'medium')
     setDueDate(initialTask?.due_date ?? '')
+    setEstimatedHours(
+      initialTask?.estimated_hours !== null && initialTask?.estimated_hours !== undefined
+        ? String(initialTask.estimated_hours)
+        : '',
+    )
     setAssigneeId(initialTask?.assignee_id ? String(initialTask.assignee_id) : '')
     setError(null)
   }, [open, initialTask, defaultStatus])
@@ -52,6 +58,15 @@ export function TaskFormModal({
       setError('Task title must be at least 2 characters.')
       return
     }
+    let parsedEstimate: number | null = null
+    if (estimatedHours.trim() !== '') {
+      const value = Number(estimatedHours)
+      if (!Number.isFinite(value) || value <= 0 || value > 1000) {
+        setError('Estimated time must be between 0.01 and 1000 hours.')
+        return
+      }
+      parsedEstimate = Math.round(value * 100) / 100
+    }
     setError(null)
     try {
       await onSubmit({
@@ -60,6 +75,7 @@ export function TaskFormModal({
         status,
         priority,
         due_date: dueDate ? dueDate : null,
+        estimated_hours: parsedEstimate,
         assignee_id: assigneeId ? Number(assigneeId) : null,
       })
       onClose()
@@ -149,7 +165,7 @@ export function TaskFormModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="task-assignee" className="block text-sm font-medium text-slate-700">
               Assignee
@@ -179,6 +195,23 @@ export function TaskFormModal({
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="task-estimate" className="block text-sm font-medium text-slate-700">
+              Est. hours
+            </label>
+            <input
+              id="task-estimate"
+              type="number"
+              min="0.25"
+              max="1000"
+              step="0.25"
+              value={estimatedHours}
+              onChange={(e) => setEstimatedHours(e.target.value)}
+              placeholder="e.g. 2.5"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             />
           </div>
         </div>

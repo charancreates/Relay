@@ -1,9 +1,17 @@
+from dataclasses import dataclass
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import ProjectStatus, TaskStatus
 from app.models.project import Project
 from app.models.task import Task
+
+
+@dataclass(frozen=True)
+class ProjectMetrics:
+    status_counts: dict[str, int]
+    total_estimated_hours: float
+    remaining_estimated_hours: float
 
 
 class ProjectRepository:
@@ -17,7 +25,7 @@ class ProjectRepository:
         status: ProjectStatus | None = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> tuple[list[tuple[Project, dict[str, int]]], int]:
+    ) -> tuple[list[tuple[Project, ProjectMetrics]], int]:
         count_stmt = select(func.count(Project.id)).where(
             Project.organization_id == organization_id
         )
@@ -30,6 +38,16 @@ class ProjectRepository:
             func.sum(case((Task.status == TaskStatus.IN_PROGRESS, 1), else_=0)), 0
         )
         done_sum = func.coalesce(func.sum(case((Task.status == TaskStatus.DONE, 1), else_=0)), 0)
+        total_est_sum = func.coalesce(func.sum(Task.estimated_hours), 0)
+        remaining_est_sum = func.coalesce(
+            func.sum(
+                case(
+                    (Task.status != TaskStatus.DONE, func.coalesce(Task.estimated_hours, 0)),
+                    else_=0,
+                )
+            ),
+            0,
+        )
 
         stmt = (
             select(
@@ -37,6 +55,8 @@ class ProjectRepository:
                 todo_sum.label("todo_count"),
                 in_progress_sum.label("in_progress_count"),
                 done_sum.label("done_count"),
+                total_est_sum.label("total_estimated_hours"),
+                remaining_est_sum.label("remaining_estimated_hours"),
             )
             .outerjoin(
                 Task,
@@ -57,13 +77,17 @@ class ProjectRepository:
         items = [
             (
                 project,
-                {
-                    TaskStatus.TODO.value: int(todo),
-                    TaskStatus.IN_PROGRESS.value: int(in_progress),
-                    TaskStatus.DONE.value: int(done),
-                },
+                ProjectMetrics(
+                    status_counts={
+                        TaskStatus.TODO.value: int(todo),
+                        TaskStatus.IN_PROGRESS.value: int(in_progress),
+                        TaskStatus.DONE.value: int(done),
+                    },
+                    total_estimated_hours=float(total_est),
+                    remaining_estimated_hours=float(remaining_est),
+                ),
             )
-            for project, todo, in_progress, done in rows
+            for project, todo, in_progress, done, total_est, remaining_est in rows
         ]
         return items, total
 
@@ -75,19 +99,42 @@ class ProjectRepository:
         )
         return self.db.scalar(stmt)
 
-    def get_status_counts(self, project_id: int, organization_id: int) -> dict[str, int]:
-        stmt = (
-            select(Task.status, func.count(Task.id))
-            .where(
-                Task.project_id == project_id,
-                Task.organization_id == organization_id,
-            )
-            .group_by(Task.status)
+    def get_metrics(self, project_id: int, organization_id: int) -> ProjectMetrics:
+        todo_sum = func.coalesce(func.sum(case((Task.status == TaskStatus.TODO, 1), else_=0)), 0)
+        in_progress_sum = func.coalesce(
+            func.sum(case((Task.status == TaskStatus.IN_PROGRESS, 1), else_=0)), 0
         )
-        counts = {task_status.value: 0 for task_status in TaskStatus}
-        for task_status, count in self.db.execute(stmt).all():
-            counts[task_status.value] = int(count)
-        return counts
+        done_sum = func.coalesce(func.sum(case((Task.status == TaskStatus.DONE, 1), else_=0)), 0)
+        total_est_sum = func.coalesce(func.sum(Task.estimated_hours), 0)
+        remaining_est_sum = func.coalesce(
+            func.sum(
+                case(
+                    (Task.status != TaskStatus.DONE, func.coalesce(Task.estimated_hours, 0)),
+                    else_=0,
+                )
+            ),
+            0,
+        )
+        stmt = select(
+            todo_sum.label("todo"),
+            in_progress_sum.label("in_progress"),
+            done_sum.label("done"),
+            total_est_sum.label("total_est"),
+            remaining_est_sum.label("remaining_est"),
+        ).where(
+            Task.project_id == project_id,
+            Task.organization_id == organization_id,
+        )
+        row = self.db.execute(stmt).one()
+        return ProjectMetrics(
+            status_counts={
+                TaskStatus.TODO.value: int(row.todo),
+                TaskStatus.IN_PROGRESS.value: int(row.in_progress),
+                TaskStatus.DONE.value: int(row.done),
+            },
+            total_estimated_hours=float(row.total_est),
+            remaining_estimated_hours=float(row.remaining_est),
+        )
 
     def create(
         self,

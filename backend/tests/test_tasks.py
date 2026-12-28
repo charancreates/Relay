@@ -296,3 +296,104 @@ def test_tasks_invalid_inputs_and_inactive_assignee(
         ).status_code
         == 422
     )
+
+
+def test_task_estimated_hours_crud_validation_sort_and_aggregates(
+    client,
+    manager_headers,
+    alice_headers,
+):
+    project_id = _create_project(client, manager_headers, name="Estimate Project")
+
+    # Reject zero, negative, and > 1000 hours
+    for bad_hours in (0, -2.5, 1000.5):
+        res = client.post(
+            "/api/v1/tasks",
+            headers=manager_headers,
+            json={"title": "Bad Estimate", "project_id": project_id, "estimated_hours": bad_hours},
+        )
+        assert res.status_code == 422
+
+    t1 = client.post(
+        "/api/v1/tasks",
+        headers=manager_headers,
+        json={"title": "Quick win", "project_id": project_id, "estimated_hours": 1.5},
+    ).json()
+    t2 = client.post(
+        "/api/v1/tasks",
+        headers=manager_headers,
+        json={
+            "title": "Big build",
+            "project_id": project_id,
+            "estimated_hours": 6,
+            "status": "in_progress",
+        },
+    ).json()
+    t3 = client.post(
+        "/api/v1/tasks",
+        headers=manager_headers,
+        json={
+            "title": "Already done",
+            "project_id": project_id,
+            "estimated_hours": 4,
+            "status": "done",
+        },
+    ).json()
+    client.post(
+        "/api/v1/tasks",
+        headers=manager_headers,
+        json={"title": "No estimate", "project_id": project_id},
+    )
+
+    # Project & dashboard aggregates exclude completed tasks from remaining hours
+    project = client.get(f"/api/v1/projects/{project_id}", headers=alice_headers).json()
+    assert project["total_estimated_hours"] == 11.5
+    assert project["remaining_estimated_hours"] == 7.5
+
+    dash = client.get("/api/v1/dashboard", headers=alice_headers).json()
+    assert dash["total_estimated_hours"] == 11.5
+    assert dash["remaining_estimated_hours"] == 7.5
+
+    # Sorting keeps NULL estimates at the end in both directions
+    asc = client.get(
+        f"/api/v1/tasks?project_id={project_id}&sort_by=estimated_hours&sort_order=asc",
+        headers=alice_headers,
+    ).json()["items"]
+    assert [t["title"] for t in asc] == ["Quick win", "Already done", "Big build", "No estimate"]
+
+    desc = client.get(
+        f"/api/v1/tasks?project_id={project_id}&sort_by=estimated_hours&sort_order=desc",
+        headers=alice_headers,
+    ).json()["items"]
+    assert [t["title"] for t in desc] == ["Big build", "Already done", "Quick win", "No estimate"]
+
+    # Updating and clearing estimated_hours updates aggregates & writes activity log
+    updated = client.patch(
+        f"/api/v1/tasks/{t1['id']}",
+        headers=manager_headers,
+        json={"estimated_hours": 2.25},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["estimated_hours"] == 2.25
+
+    activity = client.get(f"/api/v1/tasks/{t1['id']}/activity", headers=manager_headers).json()
+    assert any(
+        entry["field_name"] == "estimated_hours"
+        and entry["old_value"] == "1.5"
+        and entry["new_value"] == "2.25"
+        for entry in activity
+    )
+
+    cleared = client.patch(
+        f"/api/v1/tasks/{t2['id']}",
+        headers=manager_headers,
+        json={"estimated_hours": None},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["estimated_hours"] is None
+
+    project_after = client.get(f"/api/v1/projects/{project_id}", headers=alice_headers).json()
+    assert project_after["total_estimated_hours"] == 6.25
+    assert project_after["remaining_estimated_hours"] == 2.25
+
+    assert t3["estimated_hours"] == 4.0

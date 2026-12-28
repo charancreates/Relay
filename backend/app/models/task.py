@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
@@ -9,6 +10,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
 )
@@ -40,6 +42,10 @@ class Task(TimestampMixin, Base):
             ondelete="SET NULL (assignee_id)",
         ),
         CheckConstraint("char_length(btrim(title)) >= 2", name="ck_tasks_title_len"),
+        CheckConstraint(
+            "estimated_hours IS NULL OR (estimated_hours > 0 AND estimated_hours <= 1000)",
+            name="ck_tasks_estimated_hours_range",
+        ),
         Index("ix_tasks_org_status", "organization_id", "status"),
         Index("ix_tasks_org_due_date", "organization_id", "due_date"),
         Index("ix_tasks_project_status", "project_id", "status"),
@@ -69,6 +75,7 @@ class Task(TimestampMixin, Base):
         server_default=TaskPriority.MEDIUM.value,
     )
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    estimated_hours: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     project_id: Mapped[int] = mapped_column(Integer, nullable=False)
     assignee_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     organization_id: Mapped[int] = mapped_column(

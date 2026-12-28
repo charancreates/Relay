@@ -34,6 +34,7 @@ import { useUsers } from '../hooks/useUsers'
 import { useAuth } from '../lib/auth'
 import {
   exportTasksCsv,
+  formatEstimate,
   TASK_PRIORITIES,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -50,6 +51,8 @@ type SortOption =
   | 'priority_asc'
   | 'due_asc'
   | 'due_desc'
+  | 'estimate_desc'
+  | 'estimate_asc'
 
 const PAGE_SIZE = 100
 
@@ -60,6 +63,8 @@ const SORT_MAP: Record<SortOption, Pick<TaskFilters, 'sort_by' | 'sort_order'>> 
   priority_asc: { sort_by: 'priority', sort_order: 'asc' },
   due_asc: { sort_by: 'due_date', sort_order: 'asc' },
   due_desc: { sort_by: 'due_date', sort_order: 'desc' },
+  estimate_desc: { sort_by: 'estimated_hours', sort_order: 'desc' },
+  estimate_asc: { sort_by: 'estimated_hours', sort_order: 'asc' },
 }
 
 export function ProjectDetailPage() {
@@ -269,6 +274,15 @@ export function ProjectDetailPage() {
               <span>Todo: {project.status_counts.todo ?? 0}</span>
               <span>In Progress: {project.status_counts.in_progress ?? 0}</span>
               <span>Completed: {project.status_counts.done ?? 0}</span>
+              {project.total_estimated_hours > 0 && (
+                <>
+                  <span className="text-slate-300">•</span>
+                  <span className="font-semibold text-indigo-700">
+                    Est. remaining: {formatEstimate(project.remaining_estimated_hours, '0h')} /{' '}
+                    {formatEstimate(project.total_estimated_hours, '0h')}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -390,6 +404,8 @@ export function ProjectDetailPage() {
               <option value="priority_asc">Priority: Low → High</option>
               <option value="due_asc">Due date: Soonest</option>
               <option value="due_desc">Due date: Latest</option>
+              <option value="estimate_desc">Estimate: Longest</option>
+              <option value="estimate_asc">Estimate: Shortest</option>
               <option value="created_desc">Newest first</option>
               <option value="created_asc">Oldest first</option>
             </select>

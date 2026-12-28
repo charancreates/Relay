@@ -15,6 +15,8 @@ class TaskAggregates:
     total_tasks: int
     unassigned_tasks: int
     overdue_tasks: int
+    total_estimated_hours: float
+    remaining_estimated_hours: float
     tasks_by_status: dict[str, int]
 
 
@@ -63,6 +65,17 @@ class DashboardRepository:
             0,
         )
 
+        total_est_sum = func.coalesce(func.sum(Task.estimated_hours), 0)
+        remaining_est_sum = func.coalesce(
+            func.sum(
+                case(
+                    (Task.status != TaskStatus.DONE, func.coalesce(Task.estimated_hours, 0)),
+                    else_=0,
+                )
+            ),
+            0,
+        )
+
         stmt = select(
             func.count(Task.id).label("total"),
             todo_sum.label("todo"),
@@ -70,6 +83,8 @@ class DashboardRepository:
             done_sum.label("done"),
             unassigned_sum.label("unassigned"),
             overdue_sum.label("overdue"),
+            total_est_sum.label("total_est"),
+            remaining_est_sum.label("remaining_est"),
         ).where(Task.organization_id == organization_id)
 
         row = self.db.execute(stmt).one()
@@ -77,6 +92,8 @@ class DashboardRepository:
             total_tasks=int(row.total),
             unassigned_tasks=int(row.unassigned),
             overdue_tasks=int(row.overdue),
+            total_estimated_hours=float(row.total_est),
+            remaining_estimated_hours=float(row.remaining_est),
             tasks_by_status={
                 TaskStatus.TODO.value: int(row.todo),
                 TaskStatus.IN_PROGRESS.value: int(row.in_progress),

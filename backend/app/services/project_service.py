@@ -5,15 +5,19 @@ from app.db.uow import transaction
 from app.models.enums import ProjectStatus, TaskStatus
 from app.models.project import Project
 from app.models.user import User
-from app.repositories.project_repository import ProjectRepository
+from app.repositories.project_repository import ProjectMetrics, ProjectRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.schemas.user import UserSummary
 
 
-def _zero_status_counts() -> dict[str, int]:
-    return {task_status.value: 0 for task_status in TaskStatus}
+def _zero_metrics() -> ProjectMetrics:
+    return ProjectMetrics(
+        status_counts={task_status.value: 0 for task_status in TaskStatus},
+        total_estimated_hours=0.0,
+        remaining_estimated_hours=0.0,
+    )
 
 
 class ProjectService:
@@ -38,7 +42,7 @@ class ProjectService:
             raise ValidationError("Cannot assign an inactive user as project owner")
 
     @staticmethod
-    def to_response(project: Project, status_counts: dict[str, int]) -> ProjectResponse:
+    def to_response(project: Project, metrics: ProjectMetrics) -> ProjectResponse:
         return ProjectResponse(
             id=project.id,
             name=project.name,
@@ -46,8 +50,10 @@ class ProjectService:
             status=project.status,
             owner_id=project.owner_id,
             owner=UserSummary.model_validate(project.owner) if project.owner else None,
-            task_count=sum(status_counts.values()),
-            status_counts=status_counts,
+            task_count=sum(metrics.status_counts.values()),
+            total_estimated_hours=metrics.total_estimated_hours,
+            remaining_estimated_hours=metrics.remaining_estimated_hours,
+            status_counts=metrics.status_counts,
             created_at=project.created_at,
             updated_at=project.updated_at,
         )
@@ -73,7 +79,7 @@ class ProjectService:
             offset=offset,
         )
         return PaginatedResponse(
-            items=[self.to_response(project, counts) for project, counts in rows],
+            items=[self.to_response(project, metrics) for project, metrics in rows],
             total=total,
             limit=limit,
             offset=offset,
@@ -81,8 +87,8 @@ class ProjectService:
 
     def get_project_detail(self, project_id: int, *, organization_id: int) -> ProjectResponse:
         project = self._get_or_404(project_id, organization_id)
-        status_counts = self.projects.get_status_counts(project.id, organization_id)
-        return self.to_response(project, status_counts)
+        metrics = self.projects.get_metrics(project.id, organization_id)
+        return self.to_response(project, metrics)
 
     def create_project(self, payload: ProjectCreate, *, current_user: User) -> ProjectResponse:
         owner_id = payload.owner_id if payload.owner_id is not None else current_user.id
@@ -98,7 +104,7 @@ class ProjectService:
             )
 
         reloaded = self._get_or_404(project.id, current_user.organization_id)
-        return self.to_response(reloaded, _zero_status_counts())
+        return self.to_response(reloaded, _zero_metrics())
 
     def update_project(
         self,
@@ -122,8 +128,8 @@ class ProjectService:
                 self.projects.update(project, changes)
 
         reloaded = self._get_or_404(project_id, organization_id)
-        status_counts = self.projects.get_status_counts(reloaded.id, organization_id)
-        return self.to_response(reloaded, status_counts)
+        metrics = self.projects.get_metrics(reloaded.id, organization_id)
+        return self.to_response(reloaded, metrics)
 
     def delete_project(self, project_id: int, *, organization_id: int) -> None:
         project = self._get_or_404(project_id, organization_id)

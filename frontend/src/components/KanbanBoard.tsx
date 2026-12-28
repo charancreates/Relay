@@ -18,9 +18,10 @@ import {
   type DragStartEvent,
   type DropAnimation,
 } from '@dnd-kit/core'
-import { AlertCircle, Calendar, GripVertical, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertCircle, Calendar, Clock, GripVertical, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import {
   formatDate,
+  formatEstimate,
   getInitials,
   isTaskDueSoon,
   isTaskOverdue,
@@ -152,14 +153,25 @@ function TaskCardContent({
       )}
 
       <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-        <span
-          className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-            overdue ? 'text-rose-600' : dueSoon ? 'text-amber-600' : 'text-slate-500'
-          }`}
-        >
-          <Calendar className="h-3 w-3 opacity-80" />
-          {formatDate(task.due_date)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+              overdue ? 'text-rose-600' : dueSoon ? 'text-amber-600' : 'text-slate-500'
+            }`}
+          >
+            <Calendar className="h-3 w-3 opacity-80" />
+            {formatDate(task.due_date)}
+          </span>
+          {task.estimated_hours !== null && task.estimated_hours !== undefined && (
+            <span
+              title="Estimated time to complete"
+              className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
+            >
+              <Clock className="h-2.5 w-2.5 text-slate-500" />
+              {formatEstimate(task.estimated_hours)}
+            </span>
+          )}
+        </div>
         {task.assignee ? (
           <span
             title={task.assignee.full_name}
