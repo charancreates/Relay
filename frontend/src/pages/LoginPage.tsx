@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Layers, Loader2 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 
-const SHOW_DEMO_ACCOUNTS = import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === 'true'
+const SHOW_DEMO_ACCOUNTS = import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS !== 'false'
 
 const DEMO_ACCOUNTS = [
   { label: 'Admin', email: 'admin@relay.dev', password: 'Admin123!' },

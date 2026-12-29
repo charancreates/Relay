@@ -65,8 +65,8 @@ uvicorn app.main:app --reload
 cd frontend
 npm install
 
-# Optional: enable quick-fill demo account buttons on /login
-echo "VITE_ENABLE_DEMO_ACCOUNTS=true" > .env.local
+# Optional: hide quick-fill demo account buttons on /login (enabled by default)
+echo "VITE_ENABLE_DEMO_ACCOUNTS=false" > .env.local
 
 npm run dev
 ```
