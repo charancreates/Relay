@@ -263,6 +263,12 @@ npm run build
 ### Dashboard
 ![Relay Dashboard](docs/screenshots/02-dashboard.png)
 
+### Team Workload & Project Overlap (Venn View)
+![Team Workload & Venn Diagram](docs/screenshots/09-workload.png)
+
+### My Tasks (Employee View)
+![My Tasks View](docs/screenshots/08-my-tasks.png)
+
 ### Project Kanban Board
 ![Project Kanban Board](docs/screenshots/04-kanban.png)
 
