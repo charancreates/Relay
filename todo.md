@@ -42,4 +42,4 @@ Phase 5: Deploy & Submission
 
 [x] Finalize README.md (setup steps, architecture explanation, RBAC matrix, ER diagram in Mermaid, API overview).
 
-[ ] Add screenshots or a short screen recording before final submission.
+[x] Add screenshots or a short screen recording before final submission.

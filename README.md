@@ -56,7 +56,8 @@ uvicorn app.main:app --reload
 ```
 
 - API base URL: `http://127.0.0.1:8000/api/v1`
-- Interactive Swagger docs: `http://127.0.0.1:8000/docs`
+- Interactive Swagger docs: `http://127.0.0.1:8000/api/v1/docs` (and `http://<VM_IP>/api/v1/docs` behind Nginx)
+- ReDoc: `http://127.0.0.1:8000/api/v1/redoc`
 - OpenAPI JSON: `http://127.0.0.1:8000/api/v1/openapi.json`
 
 ### 3. Frontend Setup
@@ -64,8 +65,8 @@ uvicorn app.main:app --reload
 cd frontend
 npm install
 
-# Optional: enable quick-fill demo account buttons on /login
-echo "VITE_ENABLE_DEMO_ACCOUNTS=true" > .env.local
+# Optional: hide quick-fill demo account buttons on /login (enabled by default)
+echo "VITE_ENABLE_DEMO_ACCOUNTS=false" > .env.local
 
 npm run dev
 ```
@@ -257,6 +258,31 @@ npm run build
 
 ---
 
-## Screenshots / Demo
+## Screenshots
 
-_Add screenshots or a short screen recording covering Login, Dashboard, Projects, Kanban drag-and-drop, Task Detail drawer + Activity log, and Team management before final submission._
+### Dashboard
+![Relay Dashboard](docs/screenshots/02-dashboard.png)
+
+### Team Workload & Project Overlap (Venn View)
+![Team Workload & Venn Diagram](docs/screenshots/09-workload.png)
+
+### My Tasks (Employee View)
+![My Tasks View](docs/screenshots/08-my-tasks.png)
+
+### Project Kanban Board
+![Project Kanban Board](docs/screenshots/04-kanban.png)
+
+### Task Detail Drawer & Activity Log
+![Task Detail Drawer](docs/screenshots/05-task-drawer.png)
+
+### Cross-Project All Tasks
+![All Tasks View](docs/screenshots/06-all-tasks.png)
+
+### Projects
+![Projects List](docs/screenshots/03-projects.png)
+
+### Team Management
+![Team Management](docs/screenshots/07-team.png)
+
+### Login
+![Login Page](docs/screenshots/01-login.png)

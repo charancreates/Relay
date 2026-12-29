@@ -59,6 +59,7 @@ export function useCreateTask(projectId: number) {
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }
@@ -74,6 +75,7 @@ export function useUpdateTask(projectId: number) {
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }
@@ -87,6 +89,7 @@ export function useDeleteTask(projectId: number) {
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }
@@ -190,6 +193,7 @@ export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: st
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
     onError: (err, _variables, context) => {
       if (context) {

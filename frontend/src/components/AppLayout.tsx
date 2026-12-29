@@ -1,21 +1,35 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { CheckSquare, FolderKanban, Layers, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react'
+import {
+  Activity,
+  CheckCircle2,
+  CheckSquare,
+  FolderKanban,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Users,
+  X,
+} from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { getInitials } from '../lib/format'
 import { RoleBadge } from './Badges'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/projects', label: 'Projects', icon: FolderKanban, end: false },
-  { to: '/tasks', label: 'Tasks', icon: CheckSquare, end: false },
-  { to: '/team', label: 'Team', icon: Users, end: false },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true, managerOnly: false },
+  { to: '/my-tasks', label: 'My Tasks', icon: CheckCircle2, end: false, managerOnly: false },
+  { to: '/projects', label: 'Projects', icon: FolderKanban, end: false, managerOnly: false },
+  { to: '/tasks', label: 'All Tasks', icon: CheckSquare, end: false, managerOnly: false },
+  { to: '/workload', label: 'Workload', icon: Activity, end: false, managerOnly: true },
+  { to: '/team', label: 'Team', icon: Users, end: false, managerOnly: false },
 ]
 
 export function AppLayout() {
-  const { user, logout } = useAuth()
+  const { user, isManagerOrAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const visibleNavItems = NAV_ITEMS.filter((item) => !item.managerOnly || isManagerOrAdmin)
 
   const handleLogout = () => {
     logout()
@@ -37,7 +51,7 @@ export function AppLayout() {
       </div>
 
       <nav className="flex-1 space-y-1 px-3 py-2" aria-label="Main navigation">
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+        {visibleNavItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

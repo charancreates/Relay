@@ -193,3 +193,48 @@ export interface DashboardSummary {
   employee_distribution: EmployeeTaskCount[]
   recent_projects: Project[]
 }
+
+export type LoadStatus = 'free' | 'moderate' | 'busy'
+
+export interface WorkloadTaskItem {
+  id: number
+  title: string
+  status: TaskStatus
+  priority: TaskPriority
+  due_date: string | null
+  estimated_hours: number | null
+  project_id: number
+  project_name: string
+  is_overdue: boolean
+}
+
+export interface WorkloadMember {
+  user_id: number
+  full_name: string
+  email: string
+  role: UserRole
+  is_active: boolean
+  todo: number
+  in_progress: number
+  done: number
+  active_tasks: number
+  overdue_tasks: number
+  estimated_hours_remaining: number
+  load_status: LoadStatus
+  project_ids: number[]
+  active_task_items: WorkloadTaskItem[]
+}
+
+export interface WorkloadProject {
+  id: number
+  name: string
+  active_task_count: number
+  member_ids: number[]
+}
+
+export interface TeamWorkload {
+  availability_counts: Record<LoadStatus, number>
+  members: WorkloadMember[]
+  projects: WorkloadProject[]
+  unassigned_tasks: WorkloadTaskItem[]
+}
