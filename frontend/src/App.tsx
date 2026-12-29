@@ -17,6 +17,12 @@ const ProjectDetailPage = lazy(() =>
 const TasksPage = lazy(() =>
   import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })),
 )
+const MyTasksPage = lazy(() =>
+  import('./pages/MyTasksPage').then((m) => ({ default: m.MyTasksPage })),
+)
+const WorkloadPage = lazy(() =>
+  import('./pages/WorkloadPage').then((m) => ({ default: m.WorkloadPage })),
+)
 const TeamPage = lazy(() =>
   import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })),
 )
@@ -72,9 +78,11 @@ export default function App() {
             }
           >
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/my-tasks" element={<MyTasksPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
             <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/workload" element={<WorkloadPage />} />
             <Route path="/team" element={<TeamPage />} />
           </Route>
 

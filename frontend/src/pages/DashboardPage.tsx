@@ -2,16 +2,18 @@ import { Link } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowRight,
+  Calendar,
   CheckCircle2,
   Clock,
   FolderKanban,
   ListTodo,
   Users,
 } from 'lucide-react'
-import { ProjectStatusBadge, RoleBadge } from '../components/Badges'
+import { PriorityBadge, ProjectStatusBadge, RoleBadge, TaskStatusBadge } from '../components/Badges'
 import { useDashboard } from '../hooks/useDashboard'
+import { useTasks } from '../hooks/useTasks'
 import { useAuth } from '../lib/auth'
-import { formatEstimate, getInitials } from '../lib/format'
+import { formatDate, formatEstimate, getInitials, isTaskOverdue } from '../lib/format'
 
 function DashboardSkeleton() {
   return (
@@ -38,8 +40,16 @@ function DashboardSkeleton() {
 }
 
 export function DashboardPage() {
-  const { user } = useAuth()
+  const { user, isManagerOrAdmin } = useAuth()
   const { data: dashboard, isLoading, error } = useDashboard()
+  const { data: myTasksData } = useTasks({
+    assignee_id: user?.id,
+    sort_by: 'due_date',
+    sort_order: 'asc',
+    limit: 50,
+    offset: 0,
+  })
+  const myActiveTasks = (myTasksData?.items ?? []).filter((t) => t.status !== 'done')
 
   if (isLoading) return <DashboardSkeleton />
 
@@ -180,6 +190,60 @@ export function DashboardPage() {
         ))}
       </div>
 
+      {/* Personal focus strip: Your active tasks */}
+      <section className="rounded-2xl border border-stone-200/80 bg-white shadow-xs">
+        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-6 py-4">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4.5 w-4.5 text-orange-700" />
+            <h2 className="text-base font-semibold text-stone-900">Your Active Tasks</h2>
+            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-700">
+              {myActiveTasks.length}
+            </span>
+          </div>
+          <Link to="/my-tasks" className="text-xs font-semibold text-orange-700 hover:underline">
+            Open My Tasks →
+          </Link>
+        </div>
+        {myActiveTasks.length === 0 ? (
+          <p className="px-6 py-5 text-sm text-stone-500">
+            You&apos;re all caught up — no open tasks are assigned to you right now.
+          </p>
+        ) : (
+          <div className="divide-y divide-stone-100">
+            {myActiveTasks.slice(0, 4).map((task) => {
+              const overdue = isTaskOverdue(task)
+              return (
+                <Link
+                  key={task.id}
+                  to={`/projects/${task.project_id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-stone-50"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-stone-900">{task.title}</p>
+                    <p
+                      className={`mt-0.5 inline-flex items-center gap-1 text-xs ${
+                        overdue ? 'font-semibold text-rose-700' : 'text-stone-500'
+                      }`}
+                    >
+                      {overdue ? (
+                        <AlertCircle className="h-3.5 w-3.5" />
+                      ) : (
+                        <Calendar className="h-3.5 w-3.5 opacity-70" />
+                      )}
+                      {formatDate(task.due_date)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <TaskStatusBadge status={task.status} />
+                    <PriorityBadge priority={task.priority} compact />
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Status breakdown bar */}
       <section className="rounded-2xl border border-stone-200/80 bg-white p-6 shadow-xs">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -254,9 +318,19 @@ export function DashboardPage() {
                 Employee Task Distribution
               </h2>
             </div>
-            <span className="text-xs text-stone-500">
-              {dashboard.employee_distribution.length} members
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-stone-500">
+                {dashboard.employee_distribution.length} members
+              </span>
+              {isManagerOrAdmin && (
+                <Link
+                  to="/workload"
+                  className="text-xs font-semibold text-orange-700 hover:underline"
+                >
+                  Venn &amp; Workload →
+                </Link>
+              )}
+            </div>
           </div>
 
           <div className="divide-y divide-stone-100">
