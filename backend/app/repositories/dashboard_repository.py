@@ -4,7 +4,7 @@ from datetime import date
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.models.enums import TaskStatus, UserRole
+from app.models.enums import TaskPriority, TaskStatus, UserRole
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
@@ -144,3 +144,37 @@ class DashboardRepository:
             )
             for row in rows
         ]
+
+    def get_active_org_tasks_with_projects(self, organization_id: int) -> list[tuple[Task, str]]:
+        stmt = (
+            select(Task, Project.name)
+            .join(Project, Task.project_id == Project.id)
+            .where(
+                Task.organization_id == organization_id,
+                Task.status != TaskStatus.DONE,
+            )
+            .order_by(
+                case(
+                    (Task.status == TaskStatus.IN_PROGRESS, 0),
+                    else_=1,
+                ),
+                case(
+                    (Task.priority == TaskPriority.URGENT, 0),
+                    (Task.priority == TaskPriority.HIGH, 1),
+                    (Task.priority == TaskPriority.MEDIUM, 2),
+                    else_=3,
+                ),
+                Task.due_date.asc().nullslast(),
+                Task.id.desc(),
+            )
+        )
+        rows = self.db.execute(stmt).all()
+        return [(task, str(project_name)) for task, project_name in rows]
+
+    def get_org_projects_basic(self, organization_id: int) -> list[tuple[int, str]]:
+        stmt = (
+            select(Project.id, Project.name)
+            .where(Project.organization_id == organization_id)
+            .order_by(Project.name.asc(), Project.id.asc())
+        )
+        return [(int(pid), str(name)) for pid, name in self.db.execute(stmt).all()]
