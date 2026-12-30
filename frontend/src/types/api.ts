@@ -269,6 +269,7 @@ export interface AppNotification {
   id: number
   type: NotificationType
   message: string
+  excerpt: string | null
   actor: UserSummary | null
   project_id: number
   task_id: number | null

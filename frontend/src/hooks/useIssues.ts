@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
-import { apiRequest } from '../lib/api'
+import { apiRequest, LIVE_REFRESH_MS } from '../lib/api'
 import type {
   Comment,
   CommentCreatePayload,
@@ -93,6 +93,8 @@ export function useIssueComments(issueId: number) {
   return useQuery({
     queryKey: commentsKey(issueId),
     queryFn: () => apiRequest<Comment[]>(`/issues/${issueId}/comments`),
+    refetchInterval: LIVE_REFRESH_MS,
+    refetchOnWindowFocus: 'always',
   })
 }
 

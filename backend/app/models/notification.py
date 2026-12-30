@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    String,
     Text,
     func,
     text,
@@ -61,6 +62,8 @@ class Notification(Base):
         nullable=False,
     )
     message: Mapped[str] = mapped_column(Text, nullable=False)
+    # The start of the comment, for mentions and replies.
+    excerpt: Mapped[str | None] = mapped_column(String(200), nullable=True)
     project_id: Mapped[int] = mapped_column(Integer, nullable=False)
     # Kept in the history when the task or issue is deleted, but without a link.
     task_id: Mapped[int | None] = mapped_column(

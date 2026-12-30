@@ -12,6 +12,7 @@ class NotificationResponse(BaseModel):
     id: int
     type: NotificationType
     message: str
+    excerpt: str | None
     actor: UserSummary | None
     project_id: int
     task_id: int | None

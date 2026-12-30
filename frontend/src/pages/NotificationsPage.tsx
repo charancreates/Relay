@@ -119,6 +119,11 @@ export function NotificationsPage() {
                     {isUnread && <span className="sr-only">Unread: </span>}
                     {notification.message}
                   </span>
+                  {notification.excerpt && (
+                    <span className="mt-0.5 block text-sm break-words text-stone-600">
+                      {notification.excerpt}
+                    </span>
+                  )}
                   <span className="mt-0.5 block text-xs text-stone-500">
                     {formatRelativeTime(notification.created_at)}
                   </span>

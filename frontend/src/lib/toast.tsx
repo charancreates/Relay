@@ -1,18 +1,29 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
-import { AlertCircle, Bell, CheckCircle2, X } from 'lucide-react'
+import { AlertCircle, Bell, CheckCircle2, X, type LucideIcon } from 'lucide-react'
 
 type ToastType = 'success' | 'error' | 'info'
 
-interface ToastItem {
-  id: number
-  type: ToastType
-  message: string
+interface ToastOptions {
+  /** Shown instead of the icon and message. */
+  content?: ReactNode
+  /** Makes the toast a button, and keeps it on screen longer. */
   onClick?: () => void
 }
 
+interface ToastItem extends ToastOptions {
+  id: number
+  type: ToastType
+  message: string
+}
+
 interface ToastContextValue {
-  /** With `onClick`, the message is a button and stays on screen longer. */
-  showToast: (message: string, type?: ToastType, onClick?: () => void) => void
+  showToast: (message: string, type?: ToastType, options?: ToastOptions) => void
+}
+
+const TYPE_STYLES: Record<ToastType, { Icon: LucideIcon; icon: string; bar: string }> = {
+  success: { Icon: CheckCircle2, icon: 'text-emerald-700', bar: 'bg-emerald-600' },
+  error: { Icon: AlertCircle, icon: 'text-rose-700', bar: 'bg-rose-600' },
+  info: { Icon: Bell, icon: 'text-orange-700', bar: 'bg-orange-600' },
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null)
@@ -26,63 +37,68 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const showToast = useCallback(
-    (message: string, type: ToastType = 'success', onClick?: () => void) => {
+    (message: string, type: ToastType = 'success', options: ToastOptions = {}) => {
       const id = nextId++
-      setToasts((prev) => [...prev, { id, type, message, onClick }])
-      window.setTimeout(() => dismiss(id), onClick ? 8000 : 3500)
+      setToasts((prev) => [...prev, { id, type, message, ...options }])
     },
-    [dismiss],
+    [],
   )
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
+      {/* At the top, clear of the comment boxes and buttons at the bottom of panels. */}
       <div
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2"
+        className="pointer-events-none fixed inset-x-4 top-4 z-50 flex flex-col items-center gap-2.5"
         aria-live="polite"
       >
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-sm ${
-              toast.type === 'error'
-                ? 'border-rose-200 bg-rose-50/95 text-rose-800'
-                : toast.type === 'info'
-                  ? 'border-stone-200 bg-white text-stone-900'
-                  : 'border-emerald-200 bg-emerald-50/95 text-emerald-800'
-            }`}
-          >
-            {toast.type === 'error' ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-            ) : toast.type === 'info' ? (
-              <Bell className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />
-            ) : (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            )}
-            {toast.onClick ? (
+        {toasts.map((toast) => {
+          const { Icon, icon, bar } = TYPE_STYLES[toast.type]
+          const body = toast.content ?? (
+            <span className="flex items-start gap-2.5 text-sm font-medium text-stone-900">
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${icon}`} aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words">{toast.message}</span>
+            </span>
+          )
+          return (
+            <div
+              key={toast.id}
+              className={`toast pointer-events-auto relative flex w-full items-start gap-2 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl ${
+                toast.content ? 'max-w-md' : 'max-w-sm'
+              }`}
+            >
+              {toast.onClick ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismiss(toast.id)
+                    toast.onClick?.()
+                  }}
+                  className="min-w-0 flex-1 rounded-2xl py-3.5 pr-10 pl-4 text-left hover:bg-stone-50"
+                >
+                  {body}
+                </button>
+              ) : (
+                <div className="min-w-0 flex-1 py-3.5 pr-10 pl-4">{body}</div>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  dismiss(toast.id)
-                  toast.onClick?.()
-                }}
-                className="min-w-0 flex-1 text-left break-words hover:text-orange-700"
+                onClick={() => dismiss(toast.id)}
+                className="absolute top-2.5 right-2.5 rounded-lg p-1 text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                aria-label="Dismiss notification"
               >
-                {toast.message}
+                <X className="h-4 w-4" />
               </button>
-            ) : (
-              <span className="flex-1">{toast.message}</span>
-            )}
-            <button
-              type="button"
-              onClick={() => dismiss(toast.id)}
-              className="rounded p-0.5 opacity-60 hover:opacity-100"
-              aria-label="Dismiss notification"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
+              {/* The bar is the timer: the toast closes when it runs out, and hovering pauses it. */}
+              <span
+                aria-hidden="true"
+                className={`toast-timer absolute bottom-0 left-0 h-0.5 w-full ${bar}`}
+                style={{ animationDuration: toast.onClick ? '8s' : '3.5s' }}
+                onAnimationEnd={() => dismiss(toast.id)}
+              />
+            </div>
+          )
+        })}
       </div>
     </ToastContext.Provider>
   )

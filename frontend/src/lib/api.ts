@@ -1,4 +1,6 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1'
+/** How often live data is checked. Slightly under 5 seconds, so changes show within about 5. */
+export const LIVE_REFRESH_MS = 4_500
 export const TOKEN_STORAGE_KEY = 'relay_access_token'
 
 export class ApiError extends Error {
