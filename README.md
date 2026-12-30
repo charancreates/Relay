@@ -10,7 +10,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 
 - **Organizations & Team Management:** Isolated multi-tenant workspaces, self-serve workspace registration (first user becomes Admin), role promotion/demotion, name editing, account deactivation/reactivation, and removal.
 - **Projects:** Create, list (paginated with live status progress bars), filter by status, view details, update, and cascade-delete. Gracefully handles 0-task projects.
-- **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`Todo`, `In Progress`, `Completed`), drag-and-drop Kanban board (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
+- **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`To Do`, `In Progress`, `Review`, `Completed`), drag-and-drop Kanban board with saved card positions (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
@@ -242,6 +242,7 @@ erDiagram
 | `POST` | `/projects/{id}/archive` | Manager / Admin | Archive a project, recording who and when |
 | `POST` | `/projects/{id}/restore` | Manager / Admin | Restore an archived project as Active |
 | `DELETE` | `/projects/{id}` | Admin | Delete project (cascades to tasks) |
+| `GET` | `/projects/{id}/board` | Any | All tasks in saved board order (`priority`, `assignee_id`, `unassigned`, `search`) |
 | `GET` | `/projects/{id}/members` | Any | List project members |
 | `POST` | `/projects/{id}/members` | Manager / Admin | Add a member (owners and assignees are added automatically) |
 | `DELETE` | `/projects/{id}/members/{user_id}` | Manager / Admin | Remove a member (not the owner, or anyone with unfinished tasks) |
@@ -251,6 +252,7 @@ erDiagram
 | `GET` | `/tasks/{id}/activity` | Any | Task audit history (newest first) |
 | `PATCH` | `/tasks/{id}` | Manager / Admin | Partial task update + activity records |
 | `PATCH` | `/tasks/{id}/status` | Assigned / Manager / Admin | Fast status update + activity record |
+| `PATCH` | `/tasks/{id}/move` | Assigned / Manager / Admin | Move a card on the board: `status`, plus `before_task_id` for its place in the column |
 | `DELETE` | `/tasks/{id}` | Manager / Admin | Delete task |
 
 ---
