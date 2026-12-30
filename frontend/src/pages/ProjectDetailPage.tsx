@@ -14,15 +14,18 @@ import {
   Search,
   Table2,
   Trash2,
+  Users,
 } from 'lucide-react'
 import { ProjectStatusBadge } from '../components/Badges'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { KanbanBoard } from '../components/KanbanBoard'
 import { ProjectFormModal } from '../components/ProjectFormModal'
+import { ProjectMembersModal } from '../components/ProjectMembersModal'
 import { TaskDetailDrawer } from '../components/TaskDetailDrawer'
 import { TaskFormModal } from '../components/TaskFormModal'
 import { TaskTable } from '../components/TaskTable'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useProjectMembers } from '../hooks/useProjectMembers'
 import { useDeleteProject, useProjectDetail, useUpdateProject } from '../hooks/useProjects'
 import {
   useCreateTask,
@@ -128,6 +131,7 @@ export function ProjectDetailPage() {
   }, [debouncedSearch, searchParams, updateParam])
 
   const [editProjectOpen, setEditProjectOpen] = useState(false)
+  const [membersOpen, setMembersOpen] = useState(false)
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
   const actionsMenuRef = useRef<HTMLDivElement | null>(null)
@@ -181,6 +185,7 @@ export function ProjectDetailPage() {
     isFetching: tasksFetching,
     isPlaceholderData: tasksIsPlaceholder,
   } = useTasks(filters)
+  const { data: members } = useProjectMembers(projectId)
   const { data: usersData } = useUsers({ activeOnly: true })
   const users = usersData?.items ?? []
   const tasks = tasksData?.items ?? []
@@ -311,6 +316,14 @@ export function ProjectDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMembersOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:bg-stone-50"
+            >
+              <Users className="h-3.5 w-3.5 text-stone-500" />
+              Members{members ? ` (${members.length})` : ''}
+            </button>
             {isManagerOrAdmin && (
               <>
                 <button
@@ -630,6 +643,14 @@ export function ProjectDetailPage() {
       />
 
       {/* Modals */}
+      <ProjectMembersModal
+        open={membersOpen}
+        projectId={projectId}
+        users={users}
+        canManage={isManagerOrAdmin}
+        onClose={() => setMembersOpen(false)}
+      />
+
       <ProjectFormModal
         open={editProjectOpen}
         onClose={() => setEditProjectOpen(false)}

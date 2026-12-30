@@ -156,6 +156,12 @@ export interface Project {
   updated_at: string
 }
 
+export interface ProjectMember {
+  user: UserSummary
+  is_owner: boolean
+  added_at: string
+}
+
 export interface ProjectCreatePayload {
   name: string
   description?: string | null
