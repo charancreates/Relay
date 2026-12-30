@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { FileText, Image, Paperclip, Upload } from 'lucide-react'
+import { ExternalLink, FileText, Image, Paperclip, Upload } from 'lucide-react'
 import {
   fetchAttachmentFile,
   useAttachments,
@@ -15,13 +15,14 @@ import type { Attachment } from '../types/api'
 
 const MAX_FILE_MB = 10
 const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,.gif,.webp'
+const isImage = (file: Attachment) => file.content_type.startsWith('image/')
 const actionClass = 'text-xs font-semibold text-stone-600 hover:text-stone-900 disabled:opacity-50'
 
-function ImagePreview({ attachment }: { attachment: Attachment }) {
+function FilePreview({ attachment }: { attachment: Attachment }) {
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
-  // The file needs the login token, so it is fetched here instead of by the <img> tag.
+  // The file needs the login token, so it is fetched here instead of by the page.
   useEffect(() => {
     let isCurrent = true
     let objectUrl: string | null = null
@@ -38,14 +39,33 @@ function ImagePreview({ attachment }: { attachment: Attachment }) {
     }
   }, [attachment.id])
 
-  if (failed) return <p className="mt-2 text-xs text-rose-700">Could not load the preview.</p>
-  if (!url) return <p className="mt-2 text-xs text-stone-500">Loading preview...</p>
+  if (failed) return <p className="mt-2 text-xs text-rose-700">Could not open the file.</p>
+  if (!url) return <p className="mt-2 text-xs text-stone-500">Opening file...</p>
   return (
-    <img
-      src={url}
-      alt={`Preview of ${attachment.file_name}`}
-      className="mt-2 max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
-    />
+    <div className="mt-2 space-y-1.5">
+      {isImage(attachment) ? (
+        <img
+          src={url}
+          alt={`Preview of ${attachment.file_name}`}
+          className="max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
+        />
+      ) : (
+        <iframe
+          src={url}
+          title={`Preview of ${attachment.file_name}`}
+          className="h-96 w-full rounded-lg border border-stone-200 bg-stone-50"
+        />
+      )}
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 text-xs font-semibold text-orange-800 hover:underline"
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        Open full size in a new tab
+      </a>
+    </div>
   )
 }
 
@@ -148,8 +168,7 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
 
       <ul className="mt-2 divide-y divide-stone-100">
         {files?.map((file) => {
-          const isImage = file.content_type.startsWith('image/')
-          const Icon = isImage ? Image : FileText
+          const Icon = isImage(file) ? Image : FileText
           return (
             <li key={file.id} className="py-2.5">
               <div className="flex items-start gap-2.5">
@@ -165,17 +184,15 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
                     {formatRelativeTime(file.created_at)}
                   </p>
                   <div className="mt-1 flex gap-3">
-                    {isImage && (
-                      <button
-                        type="button"
-                        aria-expanded={previewId === file.id}
-                        aria-label={`Preview ${file.file_name}`}
-                        onClick={() => setPreviewId(previewId === file.id ? null : file.id)}
-                        className={actionClass}
-                      >
-                        {previewId === file.id ? 'Hide preview' : 'Preview'}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      aria-expanded={previewId === file.id}
+                      aria-label={`View ${file.file_name}`}
+                      onClick={() => setPreviewId(previewId === file.id ? null : file.id)}
+                      className={actionClass}
+                    >
+                      {previewId === file.id ? 'Hide' : 'View'}
+                    </button>
                     <button
                       type="button"
                       aria-label={`Download ${file.file_name}`}
@@ -198,7 +215,7 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
                   </div>
                 </div>
               </div>
-              {previewId === file.id && <ImagePreview attachment={file} />}
+              {previewId === file.id && <FilePreview attachment={file} />}
             </li>
           )
         })}
