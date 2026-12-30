@@ -89,3 +89,5 @@ Phase 8: Improvements After Review
 [x] feature/notification-popups: popups within 5 seconds.
 
 [x] feature/comment-replies: replies on task and issue comments.
+
+[x] feature/supabase-storage: keep uploaded files in a private Supabase bucket, or on local disk without keys.

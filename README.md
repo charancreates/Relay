@@ -14,7 +14,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
 - **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`. Comments on tasks and issues can be answered in a thread, and an open thread shows new comments within about 5 seconds. A deleted comment leaves a placeholder while it has replies.
 - **Issues:** Project members can raise issues with a severity, an assignee and an optional related task, and move them through `Open`, `In Progress`, `Resolved` and `Closed`. Finished issues can be reopened. Each issue has comments with mentions and a history of every change.
-- **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Everyone in the organization can view and download files. Images open on the page and PDFs in a new tab. The server checks the real content of each file and stores it under a random name.
+- **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Everyone in the organization can view and download files. Images open on the page and PDFs in a new tab. The server checks the real content of each file and stores it under a random name, in a private Supabase Storage bucket or on the server's own disk.
 - **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a popup for each new one that opens the task or issue, full history, and mark one or all as read. Replies and mentions show the start of the comment. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people and people whose comment gets a reply are told too, project members hear about new issues, and assignees about issues given to them. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
@@ -85,6 +85,22 @@ Open `http://localhost:5173`. Vite proxies `/api` requests to `http://127.0.0.1:
 | Employee | `alice@relay.dev` | `Employee123!` |
 | Employee | `bob@relay.dev` | `Employee123!` |
 
+### Supabase Storage (optional)
+Without these settings, uploaded files are kept in `backend/uploads`. To keep them in Supabase:
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Set `SUPABASE_URL` (the project URL) and `SUPABASE_SECRET_KEY` (a secret key from **Settings > API Keys**) in `.env`. The key gives full access to the project, so never commit it or use it in the frontend.
+3. Create the private bucket and copy existing files into it:
+
+```bash
+cd backend
+python -m app.db.setup_storage
+```
+
+4. Restart the backend.
+
+Downloads still go through the API, so Relay's own login and organization checks apply to every file. If Supabase cannot be reached, uploads and downloads answer `503` and the rest of the app keeps working.
+
 ---
 
 ## Production Docker Deployment
@@ -107,7 +123,7 @@ docker compose -f docker-compose.prod.yml exec api python -m app.db.seed
 
 - Runs `alembic upgrade head` automatically before starting Uvicorn as a non-root user.
 - Demo data is **not** seeded automatically on production startup (by design) — either sign up at `/register` or run the seed command above.
-- Uploaded files are kept in the `uploads` volume, so they survive rebuilds. Back it up together with the database.
+- Uploaded files are kept in Supabase Storage when `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set in `.env`. Run `python -m app.db.setup_storage` once in the `api` container to create the bucket. Without them, files are kept in the `uploads` volume, so they survive rebuilds. Back it up together with the database.
 - Builds the React SPA into Nginx with gzip compression, basic security headers, SPA fallback, and `/api/` reverse proxy.
 - Both `backend/.dockerignore` and `frontend/.dockerignore` exclude local `.venv/`, `node_modules/`, `dist/`, caches, and `.env*` files so Linux builds stay fast and native binaries aren't overwritten.
 
@@ -268,7 +284,7 @@ erDiagram
         string file_name
         string content_type
         int size_bytes
-        string storage_key UK "name on disk"
+        string storage_key UK "name in storage"
         timestamptz created_at
     }
     NOTIFICATIONS {
