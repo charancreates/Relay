@@ -53,3 +53,17 @@ class NotificationType(str, enum.Enum):
     MENTIONED = "mentioned"
     ISSUE_RAISED = "issue_raised"
     ISSUE_ASSIGNED = "issue_assigned"
+
+
+class IssueSeverity(str, enum.Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class IssueStatus(str, enum.Enum):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
+    CLOSED = "closed"

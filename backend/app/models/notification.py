@@ -62,9 +62,14 @@ class Notification(Base):
     )
     message: Mapped[str] = mapped_column(Text, nullable=False)
     project_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Kept in the history when the task is deleted, but without a link.
+    # Kept in the history when the task or issue is deleted, but without a link.
     task_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    issue_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("issues.id", name="fk_notifications_issue", ondelete="SET NULL"),
+        nullable=True,
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

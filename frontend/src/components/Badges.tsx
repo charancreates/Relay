@@ -1,5 +1,14 @@
-import type { ProjectStatus, TaskPriority, TaskStatus, UserRole } from '../types/api'
+import type {
+  IssueSeverity,
+  IssueStatus,
+  ProjectStatus,
+  TaskPriority,
+  TaskStatus,
+  UserRole,
+} from '../types/api'
 import {
+  ISSUE_SEVERITY_LABELS,
+  ISSUE_STATUS_LABELS,
   PROJECT_STATUS_LABELS,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -18,6 +27,20 @@ const TASK_PRIORITY_STYLES: Record<TaskPriority, string> = {
   medium: 'bg-teal-50 text-teal-800 ring-teal-200/90',
   high: 'bg-orange-100/80 text-orange-900 ring-orange-300/80',
   urgent: 'bg-rose-600 text-white ring-rose-600',
+}
+
+const ISSUE_SEVERITY_STYLES: Record<IssueSeverity, string> = {
+  critical: 'bg-rose-600 text-white ring-rose-600',
+  high: 'bg-orange-100/80 text-orange-900 ring-orange-300/80',
+  medium: 'bg-teal-50 text-teal-800 ring-teal-200/90',
+  low: 'bg-stone-100 text-stone-600 ring-stone-200',
+}
+
+const ISSUE_STATUS_STYLES: Record<IssueStatus, string> = {
+  open: 'bg-rose-50 text-rose-800 ring-rose-200/90',
+  in_progress: 'bg-amber-50 text-amber-800 ring-amber-300/70',
+  resolved: 'bg-emerald-50 text-emerald-800 ring-emerald-200/90',
+  closed: 'bg-stone-100 text-stone-700 ring-stone-200/90',
 }
 
 const PROJECT_STATUS_STYLES: Record<ProjectStatus, string> = {
@@ -53,6 +76,22 @@ export function PriorityBadge({
       } ${TASK_PRIORITY_STYLES[priority]}`}
     >
       {TASK_PRIORITY_LABELS[priority]}
+    </span>
+  )
+}
+
+export function SeverityBadge({ severity }: { severity: IssueSeverity }) {
+  return (
+    <span className={`${baseBadge} ${ISSUE_SEVERITY_STYLES[severity]}`}>
+      {ISSUE_SEVERITY_LABELS[severity]}
+    </span>
+  )
+}
+
+export function IssueStatusBadge({ status }: { status: IssueStatus }) {
+  return (
+    <span className={`${baseBadge} ${ISSUE_STATUS_STYLES[status]}`}>
+      {ISSUE_STATUS_LABELS[status]}
     </span>
   )
 }
