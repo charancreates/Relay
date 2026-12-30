@@ -84,6 +84,16 @@ class TaskService:
             raise NotFoundError("Task not found")
         return task
 
+    def _get_editable_or_404(self, task_id: int, organization_id: int) -> Task:
+        task = self._get_or_404(task_id, organization_id)
+        self._ensure_project_not_archived(task)
+        return task
+
+    @staticmethod
+    def _ensure_project_not_archived(task: Task) -> None:
+        if task.project_is_archived:
+            raise ConflictError("Tasks in an archived project are read-only")
+
     def list_tasks(
         self,
         *,
@@ -180,7 +190,7 @@ class TaskService:
         current_user: User,
     ) -> Task:
         org_id = current_user.organization_id
-        task = self._get_or_404(task_id, org_id)
+        task = self._get_editable_or_404(task_id, org_id)
         changes = payload.model_dump(exclude_unset=True)
         if not changes:
             return task
@@ -265,6 +275,8 @@ class TaskService:
                 "Employees can only update status for their own assigned tasks"
             )
 
+        self._ensure_project_not_archived(task)
+
         if task.status == payload.status:
             return task
 
@@ -284,6 +296,6 @@ class TaskService:
         return self._get_or_404(task_id, org_id)
 
     def delete_task(self, task_id: int, *, organization_id: int) -> None:
-        task = self._get_or_404(task_id, organization_id)
+        task = self._get_editable_or_404(task_id, organization_id)
         with transaction(self.db):
             self.tasks.delete(task)
