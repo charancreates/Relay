@@ -9,6 +9,7 @@ from app.models.enums import (
 )
 from app.models.organization import Organization
 from app.models.project import Project
+from app.models.project_member import ProjectMember
 from app.models.task import Task
 from app.models.task_activity import TaskActivity
 from app.models.user import User
@@ -16,6 +17,7 @@ from app.models.user import User
 __all__ = [
     "Organization",
     "Project",
+    "ProjectMember",
     "ProjectStatus",
     "SortOrder",
     "Task",
