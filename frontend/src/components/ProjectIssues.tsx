@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, CircleAlert, Plus } from 'lucide-react'
-import { useCreateIssue, useIssue, useIssues, useUpdateIssue } from '../hooks/useIssues'
+import {
+  useCreateIssue,
+  useDeleteIssue,
+  useIssue,
+  useIssues,
+  useUpdateIssue,
+} from '../hooks/useIssues'
 import { useAuth } from '../lib/auth'
 import {
   formatRelativeTime,
@@ -19,6 +25,7 @@ import type {
   ProjectMember,
 } from '../types/api'
 import { IssueStatusBadge, SeverityBadge } from './Badges'
+import { ConfirmModal } from './ConfirmModal'
 import { IssueDetailDrawer } from './IssueDetailDrawer'
 import { IssueFormModal } from './IssueFormModal'
 
@@ -48,6 +55,7 @@ export function ProjectIssues({
   const [filters, setFilters] = useState<IssueFilters>({})
   const [page, setPage] = useState(0)
   const [formOpen, setFormOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Issue | null>(null)
   const [editingIssue, setEditingIssue] = useState<Issue | null>(null)
 
   const { data, isLoading, isError } = useIssues(projectId, filters, PAGE_SIZE, page * PAGE_SIZE)
@@ -55,6 +63,7 @@ export function ProjectIssues({
   const selected = useIssue(selectedIssueId)
   const createIssue = useCreateIssue()
   const updateIssue = useUpdateIssue()
+  const deleteIssue = useDeleteIssue()
 
   const issues = data?.items ?? []
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
@@ -87,6 +96,19 @@ export function ProjectIssues({
       { issueId, payload: { status } },
       { onError: (error) => showToast(error.message, 'error') },
     )
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await deleteIssue.mutateAsync(deleteTarget.id)
+      setDeleteTarget(null)
+      onSelect(null)
+      setPage(0)
+      showToast('Issue deleted')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete issue', 'error')
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -232,10 +254,11 @@ export function ProjectIssues({
           issue={selected.data}
           isSaving={updateIssue.isPending}
           onClose={() => {
-            // Escape in the edit form should close only the form.
-            if (!formOpen) onSelect(null)
+            // Escape in a dialog on top should close only that dialog.
+            if (!formOpen && !deleteTarget) onSelect(null)
           }}
           onEdit={() => openForm(selected.data)}
+          onDelete={() => setDeleteTarget(selected.data)}
           onStatusChange={(status) => handleStatusChange(selected.data.id, status)}
         />
       )}
@@ -248,6 +271,21 @@ export function ProjectIssues({
         isSubmitting={createIssue.isPending || updateIssue.isPending}
         onClose={() => setFormOpen(false)}
         onSubmit={handleSubmit}
+      />
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete Issue"
+        confirmLabel="Delete Issue"
+        isPending={deleteIssue.isPending}
+        onConfirm={handleDelete}
+        message={
+          <>
+            Delete <span className="font-semibold text-stone-900">{deleteTarget?.title}</span> with
+            its comments and history? This cannot be undone. To keep them, close the issue instead.
+          </>
+        }
       />
     </div>
   )
