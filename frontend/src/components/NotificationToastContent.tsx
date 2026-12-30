@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArrowRightLeft,
   AtSign,
   CircleAlert,
@@ -16,6 +17,7 @@ const TYPE_STYLES: Record<NotificationType, { Icon: LucideIcon; color: string }>
   task_status_changed: { Icon: ArrowRightLeft, color: 'bg-violet-700' },
   issue_raised: { Icon: CircleAlert, color: 'bg-rose-700' },
   issue_assigned: { Icon: CircleAlert, color: 'bg-rose-700' },
+  project_archived: { Icon: Archive, color: 'bg-stone-700' },
 }
 
 export function NotificationToastContent({ notification }: { notification: AppNotification }) {
