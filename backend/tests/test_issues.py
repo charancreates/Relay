@@ -188,3 +188,24 @@ def test_other_organizations_cannot_see_issues(client, manager_headers, project_
     assert client.get(f"{url}/comments", headers=headers).status_code == 404
     assert client.get("/api/v1/issues", headers=headers).json()["total"] == 0
     assert client.get(url).status_code == 401
+
+
+def test_only_admins_can_delete_issues(
+    client, admin_headers, manager_headers, alice_headers, project_id
+):
+    issue_id = _raise_issue(client, alice_headers, project_id).json()["id"]
+    url = f"/api/v1/issues/{issue_id}"
+    client.post(f"{url}/comments", headers=alice_headers, json={"body": "Gone soon"})
+    for headers in (alice_headers, manager_headers):
+        assert client.delete(url, headers=headers).status_code == 403
+
+    client.post(f"/api/v1/projects/{project_id}/archive", headers=manager_headers)
+    assert client.delete(url, headers=admin_headers).status_code == 409
+    client.post(f"/api/v1/projects/{project_id}/restore", headers=manager_headers)
+
+    assert client.delete(url, headers=admin_headers).status_code == 204
+    assert client.get(url, headers=admin_headers).status_code == 404
+    assert client.delete(url, headers=admin_headers).status_code == 404
+    # Notifications about it stay, without the link
+    [item] = client.get("/api/v1/notifications", headers=manager_headers).json()["items"]
+    assert (item["type"], item["issue_id"]) == ("issue_raised", None)
