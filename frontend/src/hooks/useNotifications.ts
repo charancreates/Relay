@@ -66,11 +66,16 @@ export function useNotificationPopups() {
     queryClient.invalidateQueries({ queryKey: ['notifications', 'list'] })
     const arrived = data.items.filter((item) => item.id > seenId)
     if (arrived.length > MAX_POPUPS) {
-      showToast('You have several new notifications', 'info', () => navigate('/notifications'))
+      showToast('You have several new notifications', 'info', {
+        onClick: () => navigate('/notifications'),
+      })
       return
     }
     for (const item of arrived.reverse()) {
-      showToast(item.message, 'info', () => openNotification(item))
+      showToast(item.message, 'info', {
+        detail: item.excerpt,
+        onClick: () => openNotification(item),
+      })
     }
   }, [data, navigate, openNotification, queryClient, showToast])
 }

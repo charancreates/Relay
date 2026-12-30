@@ -3,16 +3,21 @@ import { AlertCircle, Bell, CheckCircle2, X } from 'lucide-react'
 
 type ToastType = 'success' | 'error' | 'info'
 
-interface ToastItem {
-  id: number
-  type: ToastType
-  message: string
+interface ToastOptions {
+  /** Shown under the message. */
+  detail?: string | null
+  /** Makes the message a button, and keeps it on screen longer. */
   onClick?: () => void
 }
 
+interface ToastItem extends ToastOptions {
+  id: number
+  type: ToastType
+  message: string
+}
+
 interface ToastContextValue {
-  /** With `onClick`, the message is a button and stays on screen longer. */
-  showToast: (message: string, type?: ToastType, onClick?: () => void) => void
+  showToast: (message: string, type?: ToastType, options?: ToastOptions) => void
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null)
@@ -26,10 +31,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const showToast = useCallback(
-    (message: string, type: ToastType = 'success', onClick?: () => void) => {
+    (message: string, type: ToastType = 'success', options: ToastOptions = {}) => {
       const id = nextId++
-      setToasts((prev) => [...prev, { id, type, message, onClick }])
-      window.setTimeout(() => dismiss(id), onClick ? 8000 : 3500)
+      setToasts((prev) => [...prev, { id, type, message, ...options }])
+      window.setTimeout(() => dismiss(id), options.onClick ? 8000 : 3500)
     },
     [dismiss],
   )
@@ -69,6 +74,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 className="min-w-0 flex-1 text-left break-words hover:text-orange-700"
               >
                 {toast.message}
+                {toast.detail && (
+                  <span className="mt-1 block font-normal text-stone-600">{toast.detail}</span>
+                )}
               </button>
             ) : (
               <span className="flex-1">{toast.message}</span>
