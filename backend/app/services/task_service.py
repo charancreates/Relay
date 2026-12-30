@@ -29,6 +29,8 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.task import TaskCreate, TaskMove, TaskResponse, TaskStatusUpdate, TaskUpdate
 
+from app.services.notification_service import NotificationService
+
 
 def _to_decimal_hours(value: float | None) -> Decimal | None:
     if value is None:
@@ -54,6 +56,7 @@ class TaskService:
         self.projects = ProjectRepository(db)
         self.members = ProjectMemberRepository(db)
         self.users = UserRepository(db)
+        self.notifications = NotificationService(db)
 
     def _validate_project_accepts_tasks(self, project_id: int, organization_id: int) -> None:
         project = self.projects.get_by_id(project_id, organization_id)
@@ -202,6 +205,7 @@ class TaskService:
                     field_name="assignee",
                     new_value=assignee.full_name,
                 )
+                self.notifications.task_assigned(task, actor=current_user)
 
         return self._get_or_404(task.id, org_id)
 
@@ -259,6 +263,7 @@ class TaskService:
                         old_value=_stringify_value(old_val),
                         new_value=_stringify_value(new_val),
                     )
+                    self._notify_status_change(task, old_val, current_user)
                 elif field == "assignee_id":
                     action = (
                         TaskActivityAction.UNASSIGNED
@@ -274,6 +279,7 @@ class TaskService:
                         old_value=previous_assignee_name,
                         new_value=next_assignee_name,
                     )
+                    self.notifications.task_assigned(task, actor=current_user)
                 else:
                     self.activities.record(
                         task_id=task.id,
@@ -357,6 +363,20 @@ class TaskService:
             field_name="status",
             old_value=old_status.value,
             new_value=status.value,
+        )
+        self._notify_status_change(task, old_status, current_user)
+
+    def _notify_status_change(self, task: Task, old_status: TaskStatus, actor: User) -> None:
+        """Tell the assignee, the person who created the task and the project owner."""
+        self.notifications.task_status_changed(
+            task,
+            old_status=old_status,
+            recipient_ids=[
+                task.assignee_id,
+                self.activities.get_creator_id(task.id),
+                task.project.owner_id,
+            ],
+            actor=actor,
         )
 
     def delete_task(self, task_id: int, *, organization_id: int) -> None:
