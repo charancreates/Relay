@@ -16,6 +16,7 @@ class EmployeeTaskCount(BaseModel):
     total_tasks: int
     todo: int
     in_progress: int
+    review: int
     done: int
 
 
@@ -54,6 +55,7 @@ class WorkloadMember(BaseModel):
     is_active: bool
     todo: int
     in_progress: int
+    review: int
     done: int
     active_tasks: int
     overdue_tasks: int
