@@ -13,7 +13,10 @@ COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app
 
-RUN useradd --create-home --shell /bin/bash relay && chown -R relay:relay /app
+# The uploads volume takes its owner from this folder, so relay can write to it.
+RUN useradd --create-home --shell /bin/bash relay \
+  && mkdir /app/uploads \
+  && chown -R relay:relay /app
 USER relay
 
 EXPOSE 8000
