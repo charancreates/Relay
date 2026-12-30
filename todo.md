@@ -43,3 +43,37 @@ Phase 5: Deploy & Submission
 [x] Finalize README.md (setup steps, architecture explanation, RBAC matrix, ER diagram in Mermaid, API overview).
 
 [x] Add screenshots or a short screen recording before final submission.
+
+Phase 6: Collaboration Extension (one branch and PR per item)
+
+[ ] chore/ci-and-pr-template: PR checks for backend tests, migrations and frontend build, plus a PR template.
+
+[ ] fix/block-tasks-in-archived-projects: refuse new tasks in archived projects, then cherry-pick the fix to main.
+
+[ ] feature/project-members: project members table, filled from existing owners and assignees.
+
+[ ] feature/project-archive: archive and restore, who and when, separate archived list, read-only archived projects.
+
+[ ] feature/kanban-board: Review column, saved card positions, and a board query separate from the table.
+
+[ ] feature/notifications: bell, unread count, history, mark one or all as read.
+
+[ ] feature/task-comments: task comments and @mentions.
+
+[ ] feature/issues: assignee, severity, status, reopening, optional task link, comments, activity history, and notifications.
+
+[ ] feature/attachments: image and PDF upload, preview, download and delete for projects and tasks.
+
+[ ] docs/api-documentation: README, permissions table and database diagram.
+
+[ ] Release PR from develop into main.
+
+Phase 7: Git Evaluation Evidence
+
+[ ] Protect main and develop (PR and passing checks required).
+
+[ ] Sync a feature branch with develop, and resolve a real merge conflict.
+
+[ ] Revert an incorrect commit through a PR.
+
+[ ] Review another developer's PR, and address feedback on one of mine.
