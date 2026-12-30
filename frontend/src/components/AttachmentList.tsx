@@ -18,11 +18,11 @@ const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,.gif,.webp'
 const isImage = (file: Attachment) => file.content_type.startsWith('image/')
 const actionClass = 'text-xs font-semibold text-stone-600 hover:text-stone-900 disabled:opacity-50'
 
-function FilePreview({ attachment }: { attachment: Attachment }) {
+function ImagePreview({ attachment }: { attachment: Attachment }) {
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
-  // The file needs the login token, so it is fetched here instead of by the page.
+  // The file needs the login token, so it is fetched here instead of by the <img> tag.
   useEffect(() => {
     let isCurrent = true
     let objectUrl: string | null = null
@@ -43,19 +43,11 @@ function FilePreview({ attachment }: { attachment: Attachment }) {
   if (!url) return <p className="mt-2 text-xs text-stone-500">Opening file...</p>
   return (
     <div className="mt-2 space-y-1.5">
-      {isImage(attachment) ? (
-        <img
-          src={url}
-          alt={`Preview of ${attachment.file_name}`}
-          className="max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
-        />
-      ) : (
-        <iframe
-          src={url}
-          title={`Preview of ${attachment.file_name}`}
-          className="h-96 w-full rounded-lg border border-stone-200 bg-stone-50"
-        />
-      )}
+      <img
+        src={url}
+        alt={`Preview of ${attachment.file_name}`}
+        className="max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
+      />
       <a
         href={url}
         target="_blank"
@@ -109,6 +101,22 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
       showToast(`Uploaded "${file.name}"`)
     } catch (err) {
       showError(err, 'Failed to upload the file')
+    }
+  }
+
+  const handleOpenInTab = async (file: Attachment) => {
+    // Opened before the file is fetched, because browsers block tabs that open later.
+    const tab = window.open('', '_blank')
+    if (!tab) {
+      showToast('Allow pop-ups for this site to view PDFs', 'error')
+      return
+    }
+    try {
+      // The address must keep working while the tab is open, so it is not revoked.
+      tab.location.href = URL.createObjectURL(await fetchAttachmentFile(file.id))
+    } catch (err) {
+      tab.close()
+      showError(err, 'Failed to open the file')
     }
   }
 
@@ -186,9 +194,12 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
                   <div className="mt-1 flex gap-3">
                     <button
                       type="button"
-                      aria-expanded={previewId === file.id}
+                      aria-expanded={isImage(file) ? previewId === file.id : undefined}
                       aria-label={`View ${file.file_name}`}
-                      onClick={() => setPreviewId(previewId === file.id ? null : file.id)}
+                      onClick={() => {
+                        if (isImage(file)) setPreviewId(previewId === file.id ? null : file.id)
+                        else handleOpenInTab(file)
+                      }}
                       className={actionClass}
                     >
                       {previewId === file.id ? 'Hide' : 'View'}
@@ -215,7 +226,7 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
                   </div>
                 </div>
               </div>
-              {previewId === file.id && <FilePreview attachment={file} />}
+              {previewId === file.id && <ImagePreview attachment={file} />}
             </li>
           )
         })}
