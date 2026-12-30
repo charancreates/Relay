@@ -52,9 +52,9 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [ ] Cherry-pick the archived-project fix to main through its own PR.
 
-[ ] feature/project-members: project members table, filled from existing owners and assignees.
+[x] feature/project-members: project members table, filled from existing owners and assignees.
 
-[ ] feature/project-archive: archive and restore, who and when, separate archived list, read-only archived projects.
+[x] feature/project-archive: archive and restore, who and when, separate archived list, read-only archived projects.
 
 [ ] feature/kanban-board: Review column, saved card positions, and a board query separate from the table.
 
