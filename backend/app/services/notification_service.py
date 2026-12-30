@@ -36,6 +36,7 @@ class NotificationService:
         message: str,
         project_id: int,
         task_id: int | None = None,
+        issue_id: int | None = None,
     ) -> None:
         """Save one notification per person.
 
@@ -55,6 +56,7 @@ class NotificationService:
                     message=message,
                     project_id=project_id,
                     task_id=task_id,
+                    issue_id=issue_id,
                 )
                 for user_id in active_ids
             ]

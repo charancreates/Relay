@@ -1,4 +1,6 @@
 from app.models.enums import (
+    IssueSeverity,
+    IssueStatus,
     NotificationType,
     ProjectStatus,
     SortOrder,
@@ -8,6 +10,7 @@ from app.models.enums import (
     TaskStatus,
     UserRole,
 )
+from app.models.issue import Issue, IssueActivity, IssueComment
 from app.models.notification import Notification
 from app.models.organization import Organization
 from app.models.project import Project
@@ -18,6 +21,11 @@ from app.models.task_comment import TaskComment
 from app.models.user import User
 
 __all__ = [
+    "Issue",
+    "IssueActivity",
+    "IssueComment",
+    "IssueSeverity",
+    "IssueStatus",
     "Notification",
     "NotificationType",
     "Organization",

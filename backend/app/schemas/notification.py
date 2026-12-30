@@ -15,6 +15,7 @@ class NotificationResponse(BaseModel):
     actor: UserSummary | None
     project_id: int
     task_id: int | None
+    issue_id: int | None
     read_at: datetime | None
     created_at: datetime
 

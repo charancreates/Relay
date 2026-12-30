@@ -15,6 +15,7 @@ const PAGE_SIZE = 20
 
 function getNotificationLink(notification: AppNotification): string {
   const project = `/projects/${notification.project_id}`
+  if (notification.issue_id) return `${project}?tab=issues&issue=${notification.issue_id}`
   return notification.task_id ? `${project}?task=${notification.task_id}` : project
 }
 
