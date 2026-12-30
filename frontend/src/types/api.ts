@@ -256,3 +256,21 @@ export interface TeamWorkload {
   projects: WorkloadProject[]
   unassigned_tasks: WorkloadTaskItem[]
 }
+
+export type NotificationType =
+  | 'task_assigned'
+  | 'task_status_changed'
+  | 'mentioned'
+  | 'issue_raised'
+  | 'issue_assigned'
+
+export interface AppNotification {
+  id: number
+  type: NotificationType
+  message: string
+  actor: UserSummary | null
+  project_id: number
+  task_id: number | null
+  read_at: string | null
+  created_at: string
+}

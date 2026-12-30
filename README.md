@@ -12,6 +12,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Projects:** Create, list (paginated with live status progress bars), filter by status, view details, update, and cascade-delete. Gracefully handles 0-task projects.
 - **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`To Do`, `In Progress`, `Review`, `Completed`), drag-and-drop Kanban board with saved card positions (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
+- **Notifications:** Unread count in the sidebar (refreshed every 30 seconds), full history, and mark one or all as read. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
 ---
@@ -168,6 +169,8 @@ erDiagram
     PROJECTS ||--o{ TASKS : contains
     PROJECTS ||--o{ PROJECT_MEMBERS : has
     USERS ||--o{ PROJECT_MEMBERS : joins
+    USERS ||--o{ NOTIFICATIONS : receives
+    PROJECTS ||--o{ NOTIFICATIONS : about
     USERS ||--o{ TASKS : assigned_optional
     TASKS ||--o{ TASK_ACTIVITIES : logs
     USERS ||--o{ TASK_ACTIVITIES : acts_optional
@@ -246,6 +249,10 @@ erDiagram
 | `GET` | `/projects/{id}/members` | Any | List project members |
 | `POST` | `/projects/{id}/members` | Manager / Admin | Add a member (owners and assignees are added automatically) |
 | `DELETE` | `/projects/{id}/members/{user_id}` | Manager / Admin | Remove a member (not the owner, or anyone with unfinished tasks) |
+| `GET` | `/notifications` | Any | Your own notifications, newest first (`unread_only`, `limit`, `offset`) |
+| `GET` | `/notifications/unread-count` | Any | Your unread count |
+| `POST` | `/notifications/{id}/read` | Any | Mark one of your notifications as read |
+| `POST` | `/notifications/read-all` | Any | Mark all your notifications as read |
 | `GET` | `/tasks` | Any | Paginated search/filter/sort (`project_id`, `status`, `priority`, `assignee_id`, `unassigned`, `search`, `sort_by`, `sort_order`, `limit`, `offset`) |
 | `POST` | `/tasks` | Manager / Admin | Create task + initial activity record |
 | `GET` | `/tasks/{id}` | Any | Single task details |
