@@ -13,7 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useUnreadNotificationCount } from '../hooks/useNotifications'
+import { useNotificationPopups, useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useAuth } from '../lib/auth'
 import { getInitials } from '../lib/format'
 import { RoleBadge } from './Badges'
@@ -44,6 +44,7 @@ export function AppLayout() {
   const { user, isManagerOrAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const unreadCount = useUnreadNotificationCount()
+  useNotificationPopups()
   const [mobileOpen, setMobileOpen] = useState(false)
   const visibleNavItems = NAV_ITEMS.filter((item) => !item.managerOnly || isManagerOrAdmin)
 
