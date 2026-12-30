@@ -79,3 +79,13 @@ Phase 7: Git Evaluation Evidence
 [x] Revert an incorrect commit through a PR.
 
 [ ] Review another developer's PR, and address feedback on one of mine.
+
+Phase 8: Improvements After Review
+
+[x] feature/view-files, feature/pdf-new-tab: view files without downloading.
+
+[x] feature/delete-issue: admins can delete issues.
+
+[x] feature/notification-popups: popups within 5 seconds.
+
+[x] feature/comment-replies: replies on task and issue comments.
