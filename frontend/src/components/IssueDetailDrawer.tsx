@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import { Pencil, RotateCcw, X } from 'lucide-react'
+import { Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { useDrawer } from '../hooks/useDrawer'
 import {
   useAddIssueComment,
@@ -25,6 +25,7 @@ interface IssueDetailDrawerProps {
   isSaving: boolean
   onClose: () => void
   onEdit: () => void
+  onDelete: () => void
   onStatusChange: (status: IssueStatus) => void
 }
 
@@ -63,10 +64,11 @@ export function IssueDetailDrawer({
   isSaving,
   onClose,
   onEdit,
+  onDelete,
   onStatusChange,
 }: IssueDetailDrawerProps) {
   const titleId = useId()
-  const { user, isManagerOrAdmin } = useAuth()
+  const { user, isAdmin, isManagerOrAdmin } = useAuth()
   const activity = useIssueActivity(issue.id)
   const comments = useIssueComments(issue.id)
   const addComment = useAddIssueComment(issue.id)
@@ -195,6 +197,16 @@ export function IssueDetailDrawer({
 
         {canEdit && (
           <footer className="flex items-center justify-end gap-2 border-t border-stone-100 px-6 py-3.5">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={onDelete}
+                className="mr-auto inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            )}
             {isFinished(issue.status) && (
               <button
                 type="button"
