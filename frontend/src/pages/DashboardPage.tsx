@@ -72,7 +72,7 @@ export function DashboardPage() {
     {
       label: 'Total Projects',
       value: dashboard.total_projects,
-      sub: 'Across all statuses',
+      sub: 'Archived not included',
       icon: FolderKanban,
       iconBg: 'bg-orange-50 text-orange-700',
       to: '/projects',

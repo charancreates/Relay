@@ -136,7 +136,9 @@ function TaskCardContent({
           ) : (
             <Lock
               className="h-3.5 w-3.5 text-stone-400"
-              aria-label="Assigned to another teammate"
+              aria-label={
+                task.project_is_archived ? 'Project is archived' : 'Assigned to another teammate'
+              }
             />
           )}
         </div>
@@ -329,7 +331,9 @@ function KanbanColumn({
         {showDropSlot && <DropPlaceholderSlot heightHint={activeCardHeight} />}
 
         {tasks.map((task) => {
-          const canDrag = canManageTasks || task.assignee_id === currentUserId
+          const canDrag =
+            !task.project_is_archived &&
+            (canManageTasks || task.assignee_id === currentUserId)
           return (
             <DraggableTaskCard
               key={task.id}

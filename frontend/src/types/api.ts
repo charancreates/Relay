@@ -91,6 +91,7 @@ export interface Task {
   due_date: string | null
   estimated_hours: number | null
   project_id: number
+  project_is_archived: boolean
   assignee_id: number | null
   assignee: UserSummary | null
   created_at: string
@@ -148,6 +149,8 @@ export interface Project {
   status: ProjectStatus
   owner_id: number | null
   owner: UserSummary | null
+  archived_at: string | null
+  archived_by: UserSummary | null
   task_count: number
   total_estimated_hours: number
   remaining_estimated_hours: number

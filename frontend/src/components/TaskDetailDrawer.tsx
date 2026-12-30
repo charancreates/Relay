@@ -100,7 +100,9 @@ export function TaskDetailDrawer({
 
   if (!task) return null
 
-  const canChangeStatus = canManageTasks || task.assignee_id === currentUserId
+  const isReadOnly = task.project_is_archived
+  const canChangeStatus =
+    !isReadOnly && (canManageTasks || task.assignee_id === currentUserId)
   const overdue = isTaskOverdue(task)
   const dueSoon = isTaskDueSoon(task)
 
@@ -147,6 +149,12 @@ export function TaskDetailDrawer({
         </header>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          {isReadOnly && (
+            <p className="rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-xs text-stone-600">
+              This task is read-only because its project is archived.
+            </p>
+          )}
+
           {/* Quick metadata */}
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 sm:grid-cols-2">
             <div>
@@ -262,7 +270,7 @@ export function TaskDetailDrawer({
           </section>
         </div>
 
-        {canManageTasks && (
+        {canManageTasks && !isReadOnly && (
           <footer className="flex items-center justify-between gap-2 border-t border-stone-100 px-6 py-3.5">
             <button
               type="button"
