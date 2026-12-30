@@ -2,9 +2,15 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.db.uow import transaction
 from app.models.enums import (
+    ProjectStatus,
     SortOrder,
     TaskActivityAction,
     TaskPriority,
@@ -47,9 +53,12 @@ class TaskService:
         self.projects = ProjectRepository(db)
         self.users = UserRepository(db)
 
-    def _validate_project(self, project_id: int, organization_id: int) -> None:
-        if self.projects.get_by_id(project_id, organization_id) is None:
+    def _validate_project_accepts_tasks(self, project_id: int, organization_id: int) -> None:
+        project = self.projects.get_by_id(project_id, organization_id)
+        if project is None:
             raise NotFoundError(f"Project {project_id} not found")
+        if project.status == ProjectStatus.ARCHIVED:
+            raise ConflictError("Cannot add tasks to an archived project")
 
     def _validate_assignee(
         self,
@@ -122,7 +131,7 @@ class TaskService:
 
     def create_task(self, payload: TaskCreate, *, current_user: User) -> Task:
         org_id = current_user.organization_id
-        self._validate_project(payload.project_id, org_id)
+        self._validate_project_accepts_tasks(payload.project_id, org_id)
         assignee = self._validate_assignee(payload.assignee_id, org_id)
 
         with transaction(self.db):
