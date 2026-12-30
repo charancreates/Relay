@@ -4,6 +4,7 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.db.uow import transaction
 from app.models.enums import ProjectStatus
 from app.models.project import Project
+from app.repositories.issue_repository import IssueRepository
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_repository import TaskRepository
@@ -15,6 +16,7 @@ from app.schemas.user import UserSummary
 class ProjectMemberService:
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.issues = IssueRepository(db)
         self.members = ProjectMemberRepository(db)
         self.projects = ProjectRepository(db)
         self.tasks = TaskRepository(db)
@@ -75,6 +77,13 @@ class ProjectMemberService:
             organization_id=organization_id,
         ):
             raise ConflictError("Reassign this member's unfinished tasks before removing them")
+
+        if self.issues.has_unfinished_issues(
+            project_id=project_id,
+            assignee_id=user_id,
+            organization_id=organization_id,
+        ):
+            raise ConflictError("Reassign this member's unfinished issues before removing them")
 
         with transaction(self.db):
             removed = self.members.remove(
