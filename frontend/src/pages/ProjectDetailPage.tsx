@@ -165,7 +165,10 @@ export function ProjectDetailPage() {
     }
   }, [actionsOpen])
 
-  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
+  // Kept in the URL so that a notification can link straight to a task.
+  const selectedTaskId = Number(searchParams.get('task')) || null
+  const setSelectedTaskId = (taskId: number | null) =>
+    updateParam({ task: taskId === null ? null : String(taskId) })
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [defaultTaskStatus, setDefaultTaskStatus] = useState<TaskStatus>('todo')
