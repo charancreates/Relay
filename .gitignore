@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Uploaded files
+backend/uploads/
+
 # Python
 __pycache__/
 *.py[cod]

@@ -1,3 +1,4 @@
+from app.models.attachment import Attachment
 from app.models.enums import (
     IssueSeverity,
     IssueStatus,
@@ -21,6 +22,7 @@ from app.models.task_comment import TaskComment
 from app.models.user import User
 
 __all__ = [
+    "Attachment",
     "Issue",
     "IssueActivity",
     "IssueComment",
