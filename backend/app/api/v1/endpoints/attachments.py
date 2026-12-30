@@ -1,5 +1,6 @@
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, Form, Query, Response, UploadFile, status
-from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -44,20 +45,22 @@ def upload_attachment(
     )
 
 
-@router.get("/{attachment_id}/file", response_class=FileResponse)
+@router.get("/{attachment_id}/file", response_class=Response)
 def download_attachment(
     attachment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> FileResponse:
-    attachment, path = AttachmentService(db).get_file(
+) -> Response:
+    attachment, content = AttachmentService(db).get_file(
         attachment_id, organization_id=current_user.organization_id
     )
-    return FileResponse(
-        path,
+    return Response(
+        content,
         media_type=attachment.content_type,
-        filename=attachment.file_name,
-        headers={"X-Content-Type-Options": "nosniff"},
+        headers={
+            "Content-Disposition": f"attachment; filename*=utf-8''{quote(attachment.file_name)}",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

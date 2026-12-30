@@ -1,10 +1,10 @@
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import BinaryIO
 
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
-from app.core.file_storage import delete_file, find_file, save_file
+from app.core.file_storage import delete_files, read_file, save_file
 from app.db.uow import transaction
 from app.models.attachment import Attachment
 from app.models.enums import ProjectStatus, UserRole
@@ -118,7 +118,7 @@ class AttachmentService:
         if PurePosixPath(file_name).suffix.lower() not in EXTENSIONS_BY_TYPE[content_type]:
             raise ValidationError("The file extension does not match the file's content")
 
-        storage_key = save_file(source)
+        storage_key = save_file(source, content_type)
         attachment = Attachment(
             organization_id=org_id,
             project_id=project.id,
@@ -133,16 +133,16 @@ class AttachmentService:
             with transaction(self.db):
                 self.attachments.add(attachment)
         except Exception:
-            delete_file(storage_key)
+            delete_files([storage_key])
             raise
         return attachment
 
-    def get_file(self, attachment_id: int, *, organization_id: int) -> tuple[Attachment, Path]:
+    def get_file(self, attachment_id: int, *, organization_id: int) -> tuple[Attachment, bytes]:
         attachment = self._get_or_404(attachment_id, organization_id)
-        path = find_file(attachment.storage_key)
-        if path is None:
+        content = read_file(attachment.storage_key)
+        if content is None:
             raise NotFoundError("This file is missing from storage")
-        return attachment, path
+        return attachment, content
 
     def delete(self, attachment_id: int, *, current_user: User) -> None:
         org_id = current_user.organization_id
@@ -159,4 +159,4 @@ class AttachmentService:
         with transaction(self.db):
             self.attachments.delete(attachment)
         # Only after the commit, so a failed delete never leaves a row without its file.
-        delete_file(storage_key)
+        delete_files([storage_key])
