@@ -42,22 +42,22 @@ function ImagePreview({ attachment }: { attachment: Attachment }) {
   if (failed) return <p className="mt-2 text-xs text-rose-700">Could not open the file.</p>
   if (!url) return <p className="mt-2 text-xs text-stone-500">Opening file...</p>
   return (
-    <div className="mt-2 space-y-1.5">
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="group mt-2 block space-y-1.5 rounded-lg"
+    >
       <img
         src={url}
         alt={`Preview of ${attachment.file_name}`}
-        className="max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
+        className="max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain group-hover:border-orange-300"
       />
-      <a
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 text-xs font-semibold text-orange-800 hover:underline"
-      >
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-800 group-hover:underline">
         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         Open full size in a new tab
-      </a>
-    </div>
+      </span>
+    </a>
   )
 }
 
