@@ -8,7 +8,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
-from app.core.file_storage import delete_file
+from app.core.file_storage import delete_files
 from app.db.uow import transaction
 from app.models.enums import (
     ProjectStatus,
@@ -389,5 +389,4 @@ class TaskService:
         )
         with transaction(self.db):
             self.tasks.delete(task)
-        for key in storage_keys:
-            delete_file(key)
+        delete_files(storage_keys)
