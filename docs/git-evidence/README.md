@@ -47,4 +47,13 @@ git revert a2b214d
 
 Cherry-pick copies one commit to another branch. It is useful when `main` needs one urgent fix but the rest of `develop` is not ready to release.
 
-Not done yet. The screenshot will be added here.
+Here, the fix that blocks new tasks in archived projects was copied to a branch from `main`, together with the automatic checks that `main` requires.
+
+```bash
+git switch -c fix/archived-tasks-main origin/main
+git cherry-pick -x 4dcc72d d6f3542
+```
+
+`-x` adds the "cherry picked from commit" line to the message.
+
+![The cherry-picked commit](5-cherry-pick.png)
