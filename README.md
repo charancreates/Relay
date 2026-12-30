@@ -117,9 +117,9 @@ docker compose -f docker-compose.prod.yml exec api python -m app.db.seed
 
 ```text
 backend/app/
-  core/          # Settings (fail-fast prod SECRET_KEY), security, domain exceptions, request-ID logging
+  core/          # Settings (fail-fast prod SECRET_KEY), security, domain exceptions, file storage, request-ID logging
   db/            # SQLAlchemy Base, SessionLocal, Unit of Work transaction(), idempotent seed
-  models/        # ORM entities (Organization, User, Project, Task, TaskActivity) + enums/mixins
+  models/        # ORM entities (Organization, User, Project, Task, Issue, Attachment, Notification, ...) + enums/mixins
   schemas/       # Pydantic v2 contracts, trimmed string constraints, PaginatedResponse[T]
   repositories/  # Pure persistence queries (flush only, never commit; escaped LIKE; pagination)
   services/      # Business rules, RBAC guards, transaction boundaries, atomic activity recording
@@ -128,8 +128,8 @@ backend/app/
 frontend/src/
   lib/           # API client (structured error parsing), auth hydration fix, toast, format/CSV helpers
   hooks/         # TanStack Query hooks (keepPreviousData, scoped optimistic updates) + debounce hook
-  components/    # Layout, Badges, accessible Modal/ConfirmModal, ErrorBoundary, KanbanBoard, TaskTable, TaskDetailDrawer
-  pages/         # Lazy-loaded route pages (Dashboard, Projects, ProjectDetail, Team, Login, Register)
+  components/    # Layout, Badges, accessible Modal/ConfirmModal, ErrorBoundary, KanbanBoard, TaskTable, task and issue drawers, comments, files
+  pages/         # Lazy-loaded route pages (Dashboard, Projects, ProjectDetail, Notifications, Team, Login, Register)
 ```
 
 ### Key Engineering Decisions & Trade-offs
@@ -137,7 +137,7 @@ frontend/src/
 2. **Database-Enforced Multi-Tenancy:** Both `projects` and `tasks` carry `organization_id` and composite foreign keys referencing `(id, organization_id)` with PostgreSQL 15+ column-list `ON DELETE SET NULL (assignee_id)` / `ON DELETE SET NULL (owner_id)`. Even a bug in Python cannot link a task to another organization's project or assignee.
 3. **Domain Exceptions + Structured Error Envelope:** Services raise transport-agnostic `DomainError` subclasses (`NotFoundError`, `ConflictError`, `ForbiddenError`, `ValidationError`), mapped centrally in `app/main.py` to `{ "detail": ..., "error": { "code", "message", "request_id" } }` with `X-Request-ID` headers.
 4. **Bearer JWT vs. HttpOnly Cookies (Trade-off):** Relay uses Bearer JWTs so Postman, `curl`, and Swagger UI work seamlessly out of the box. Production deployments should keep `SECRET_KEY` strong (enforced at startup) and note that moving to `HttpOnly; SameSite=Lax; Secure` cookies + CSRF tokens further mitigates XSS token theft in browser-only deployments.
-5. **UI Label Alignment:** Internal enum uses `done` while the UI renders **Completed** to match product requirements cleanly (`Todo`, `In Progress`, `Completed`).
+5. **UI Label Alignment:** Internal enum uses `done` while the UI renders **Completed** to match product requirements cleanly (`To Do`, `In Progress`, `Review`, `Completed`).
 
 ### Role-Based Access Control (RBAC)
 | Action | Employee | Manager | Admin |
@@ -223,6 +223,14 @@ erDiagram
         string name
         text description
         enum status "active|completed|archived"
+        timestamptz archived_at "set only when archived"
+        int archived_by_id FK "SET NULL (archived_by_id)"
+    }
+    PROJECT_MEMBERS {
+        int project_id PK "FK, CASCADE"
+        int user_id PK "FK, CASCADE"
+        int organization_id FK
+        timestamptz created_at
     }
     TASKS {
         int id PK
@@ -231,7 +239,8 @@ erDiagram
         int assignee_id FK "SET NULL (assignee_id)"
         string title
         text description
-        enum status "todo|in_progress|done"
+        enum status "todo|in_progress|review|done"
+        int position "order in its board column"
         enum priority "low|medium|high|urgent"
         date due_date
     }
@@ -259,6 +268,46 @@ erDiagram
         string content_type
         int size_bytes
         string storage_key UK "name on disk"
+        timestamptz created_at
+    }
+    NOTIFICATIONS {
+        int id PK
+        int organization_id FK
+        int user_id FK "who receives it, CASCADE"
+        int actor_id FK "SET NULL"
+        int project_id FK "CASCADE"
+        int task_id FK "SET NULL"
+        int issue_id FK "SET NULL"
+        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned"
+        text message
+        timestamptz read_at "empty while unread"
+        timestamptz created_at
+    }
+    TASK_COMMENTS {
+        int id PK
+        int task_id FK "CASCADE"
+        int organization_id FK
+        int author_id FK "SET NULL"
+        text body
+        timestamptz created_at
+    }
+    ISSUE_COMMENTS {
+        int id PK
+        int issue_id FK "CASCADE"
+        int organization_id FK
+        int author_id FK "SET NULL"
+        text body
+        timestamptz created_at
+    }
+    ISSUE_ACTIVITIES {
+        int id PK
+        int issue_id FK "CASCADE"
+        int organization_id FK
+        int actor_id FK "SET NULL"
+        enum action "same values as task activities"
+        string field_name
+        text old_value
+        text new_value
         timestamptz created_at
     }
     TASK_ACTIVITIES {
@@ -339,7 +388,7 @@ pytest -v
 
 # Verify Alembic migration upgrade / downgrade cycle
 alembic upgrade head
-alembic downgrade -1
+alembic downgrade b4d6f0a72e91   # -1 does not work from a merge migration
 alembic upgrade head
 
 # Frontend typecheck & production build
@@ -366,6 +415,21 @@ npm run build
 
 ### Task Detail Drawer & Activity Log
 ![Task Detail Drawer](docs/screenshots/05-task-drawer.png)
+
+### Issues
+![Issues in a project](docs/screenshots/16-issues.png)
+![Issue with comments and history](docs/screenshots/18-issue-details.png)
+
+### Files
+![Project files with an image preview](docs/screenshots/19-project-files.png)
+
+### Notifications
+![Notifications](docs/screenshots/14-notifications.png)
+
+### Archived Project
+![Read-only archived project](docs/screenshots/11-project-archived.png)
+
+More screenshots are in [docs/screenshots](docs/screenshots). Branches, pull requests, checks and the merge conflict are shown in [docs/git-evidence](docs/git-evidence/README.md).
 
 ### Cross-Project All Tasks
 ![All Tasks View](docs/screenshots/06-all-tasks.png)
