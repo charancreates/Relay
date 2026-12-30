@@ -1,13 +1,33 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, ChevronLeft, ChevronRight, FolderKanban, Plus, Trash2 } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  Archive,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  FolderKanban,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import { ProjectStatusBadge } from '../components/Badges'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { ProjectFormModal } from '../components/ProjectFormModal'
-import { useCreateProject, useDeleteProject, useProjects } from '../hooks/useProjects'
+import {
+  useCreateProject,
+  useDeleteProject,
+  useProjects,
+  useSetProjectArchived,
+} from '../hooks/useProjects'
 import { useUsers } from '../hooks/useUsers'
 import { useAuth } from '../lib/auth'
-import { formatEstimate, getInitials, PROJECT_STATUS_LABELS, PROJECT_STATUSES } from '../lib/format'
+import {
+  EDITABLE_PROJECT_STATUSES,
+  formatDate,
+  formatEstimate,
+  getInitials,
+  PROJECT_STATUS_LABELS,
+} from '../lib/format'
 import { useToast } from '../lib/toast'
 import type { Project, ProjectStatus } from '../types/api'
 
@@ -17,13 +37,15 @@ export function ProjectsPage() {
   const { user, isAdmin, isManagerOrAdmin } = useAuth()
   const { showToast } = useToast()
 
+  const [searchParams, setSearchParams] = useSearchParams()
+  const showArchived = searchParams.get('view') === 'archived'
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | ''>('')
   const [page, setPage] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
 
   const { data, isLoading, isFetching, error } = useProjects(
-    statusFilter,
+    showArchived ? 'archived' : statusFilter,
     PAGE_SIZE,
     page * PAGE_SIZE,
   )
@@ -35,10 +57,25 @@ export function ProjectsPage() {
 
   const createProject = useCreateProject()
   const deleteProject = useDeleteProject()
+  const setProjectArchived = useSetProjectArchived()
 
   const handleFilterChange = (next: ProjectStatus | '') => {
     setStatusFilter(next)
     setPage(0)
+  }
+
+  const toggleArchivedView = () => {
+    setSearchParams(showArchived ? {} : { view: 'archived' })
+    setPage(0)
+  }
+
+  const handleRestore = async (project: Project) => {
+    try {
+      await setProjectArchived.mutateAsync({ projectId: project.id, archived: false })
+      showToast(`Restored "${project.name}"`)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to restore project', 'error')
+    }
   }
 
   const handleConfirmDelete = async () => {
@@ -56,26 +93,44 @@ export function ProjectsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900">Projects</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+            {showArchived ? 'Archived Projects' : 'Projects'}
+          </h1>
           <p className="mt-1 text-sm text-stone-500">
-            Browse projects, track completion progress, and open Table or Kanban views.
+            {showArchived
+              ? 'Read-only projects. Restore one to work on it again.'
+              : 'Browse projects, track completion progress, and open Table or Kanban views.'}
           </p>
         </div>
-        {isManagerOrAdmin && (
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 sm:self-auto"
+            onClick={toggleArchivedView}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
           >
-            <Plus className="h-4 w-4" />
-            New Project
+            {showArchived ? (
+              <FolderKanban className="h-4 w-4 text-stone-500" />
+            ) : (
+              <Archive className="h-4 w-4 text-stone-500" />
+            )}
+            {showArchived ? 'Back to projects' : 'View archived'}
           </button>
-        )}
+          {isManagerOrAdmin && !showArchived && (
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
+            >
+              <Plus className="h-4 w-4" />
+              New Project
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Status filter pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={showArchived ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
           <button
             type="button"
             onClick={() => handleFilterChange('')}
@@ -87,7 +142,7 @@ export function ProjectsPage() {
           >
             All
           </button>
-          {PROJECT_STATUSES.map((status) => (
+          {EDITABLE_PROJECT_STATUSES.map((status) => (
             <button
               key={status}
               type="button"
@@ -120,9 +175,13 @@ export function ProjectsPage() {
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
           <FolderKanban className="h-10 w-10 text-stone-300" />
-          <h3 className="mt-3 text-base font-semibold text-stone-900">No projects found</h3>
+          <h3 className="mt-3 text-base font-semibold text-stone-900">
+            {showArchived ? 'No archived projects' : 'No projects found'}
+          </h3>
           <p className="mt-1 max-w-sm text-sm text-stone-500">
-            {statusFilter
+            {showArchived
+              ? 'Projects you archive will appear here.'
+              : statusFilter
               ? `No projects match the "${PROJECT_STATUS_LABELS[statusFilter]}" status filter.`
               : 'Get started by creating your first project.'}
           </p>
@@ -169,6 +228,12 @@ export function ProjectsPage() {
                       <p className="mt-1.5 line-clamp-2 text-sm text-stone-500">
                         {project.description || 'No description provided.'}
                       </p>
+                      {project.archived_at && (
+                        <p className="mt-2 text-xs text-stone-500">
+                          Archived{project.archived_by ? ` by ${project.archived_by.full_name}` : ''}{' '}
+                          on {formatDate(project.archived_at)}
+                        </p>
+                      )}
                     </Link>
 
                     <div className="mt-4">
@@ -214,6 +279,18 @@ export function ProjectsPage() {
                       )}
                     </div>
 
+                    {showArchived && isManagerOrAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => handleRestore(project)}
+                        disabled={setProjectArchived.isPending}
+                        aria-label={`Restore ${project.name}`}
+                        className="ml-auto mr-4 inline-flex items-center gap-1 text-xs font-semibold text-stone-600 hover:text-stone-900 disabled:opacity-60"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Restore
+                      </button>
+                    )}
                     <Link
                       to={`/projects/${project.id}`}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 hover:text-orange-800"

@@ -17,6 +17,7 @@ router = APIRouter()
 @router.get("", response_model=PaginatedResponse[ProjectResponse])
 def list_projects(
     status_filter: ProjectStatus | None = Query(default=None, alias="status"),
+    include_archived: bool = Query(default=False),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -25,6 +26,7 @@ def list_projects(
     return ProjectService(db).list_projects(
         organization_id=current_user.organization_id,
         status_filter=status_filter,
+        include_archived=include_archived,
         limit=limit,
         offset=offset,
     )
@@ -61,6 +63,27 @@ def update_project(
     return ProjectService(db).update_project(
         project_id,
         payload,
+        organization_id=current_user.organization_id,
+    )
+
+
+@router.post("/{project_id}/archive", response_model=ProjectResponse)
+def archive_project(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manager_or_admin),
+) -> ProjectResponse:
+    return ProjectService(db).archive_project(project_id, current_user=current_user)
+
+
+@router.post("/{project_id}/restore", response_model=ProjectResponse)
+def restore_project(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manager_or_admin),
+) -> ProjectResponse:
+    return ProjectService(db).restore_project(
+        project_id,
         organization_id=current_user.organization_id,
     )
 

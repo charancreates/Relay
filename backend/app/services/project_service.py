@@ -1,6 +1,8 @@
+from datetime import UTC, datetime
+
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.db.uow import transaction
 from app.models.enums import ProjectStatus, TaskStatus
 from app.models.project import Project
@@ -52,6 +54,10 @@ class ProjectService:
             status=project.status,
             owner_id=project.owner_id,
             owner=UserSummary.model_validate(project.owner) if project.owner else None,
+            archived_at=project.archived_at,
+            archived_by=(
+                UserSummary.model_validate(project.archived_by) if project.archived_by else None
+            ),
             task_count=sum(metrics.status_counts.values()),
             total_estimated_hours=metrics.total_estimated_hours,
             remaining_estimated_hours=metrics.remaining_estimated_hours,
@@ -71,12 +77,14 @@ class ProjectService:
         *,
         organization_id: int,
         status_filter: ProjectStatus | None = None,
+        include_archived: bool = False,
         limit: int = 50,
         offset: int = 0,
     ) -> PaginatedResponse[ProjectResponse]:
         rows, total = self.projects.list_with_status_counts(
             organization_id=organization_id,
             status=status_filter,
+            include_archived=include_archived,
             limit=limit,
             offset=offset,
         )
@@ -121,6 +129,8 @@ class ProjectService:
         organization_id: int,
     ) -> ProjectResponse:
         project = self._get_or_404(project_id, organization_id)
+        if project.status == ProjectStatus.ARCHIVED:
+            raise ConflictError("Archived projects are read-only. Restore the project first")
         changes = payload.model_dump(exclude_unset=True)
 
         if "owner_id" in changes:
@@ -143,6 +153,33 @@ class ProjectService:
         reloaded = self._get_or_404(project_id, organization_id)
         metrics = self.projects.get_metrics(reloaded.id, organization_id)
         return self.to_response(reloaded, metrics)
+
+    def archive_project(self, project_id: int, *, current_user: User) -> ProjectResponse:
+        org_id = current_user.organization_id
+        project = self._get_or_404(project_id, org_id)
+        if project.status == ProjectStatus.ARCHIVED:
+            raise ConflictError("Project is already archived")
+        with transaction(self.db):
+            self.projects.update(
+                project,
+                {
+                    "status": ProjectStatus.ARCHIVED,
+                    "archived_at": datetime.now(UTC),
+                    "archived_by_id": current_user.id,
+                },
+            )
+        return self.get_project_detail(project_id, organization_id=org_id)
+
+    def restore_project(self, project_id: int, *, organization_id: int) -> ProjectResponse:
+        project = self._get_or_404(project_id, organization_id)
+        if project.status != ProjectStatus.ARCHIVED:
+            raise ConflictError("Project is not archived")
+        with transaction(self.db):
+            self.projects.update(
+                project,
+                {"status": ProjectStatus.ACTIVE, "archived_at": None, "archived_by_id": None},
+            )
+        return self.get_project_detail(project_id, organization_id=organization_id)
 
     def delete_project(self, project_id: int, *, organization_id: int) -> None:
         project = self._get_or_404(project_id, organization_id)

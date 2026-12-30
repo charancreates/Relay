@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
+  Archive,
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Table2,
   Trash2,
@@ -26,7 +28,12 @@ import { TaskFormModal } from '../components/TaskFormModal'
 import { TaskTable } from '../components/TaskTable'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useProjectMembers } from '../hooks/useProjectMembers'
-import { useDeleteProject, useProjectDetail, useUpdateProject } from '../hooks/useProjects'
+import {
+  useDeleteProject,
+  useProjectDetail,
+  useSetProjectArchived,
+  useUpdateProject,
+} from '../hooks/useProjects'
 import {
   useCreateTask,
   useDeleteTask,
@@ -38,6 +45,7 @@ import { useUsers } from '../hooks/useUsers'
 import { useAuth } from '../lib/auth'
 import {
   exportTasksCsv,
+  formatDate,
   formatEstimate,
   TASK_PRIORITIES,
   TASK_PRIORITY_LABELS,
@@ -133,6 +141,7 @@ export function ProjectDetailPage() {
   const [editProjectOpen, setEditProjectOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false)
+  const [archiveProjectOpen, setArchiveProjectOpen] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
   const actionsMenuRef = useRef<HTMLDivElement | null>(null)
 
@@ -197,6 +206,7 @@ export function ProjectDetailPage() {
 
   const updateProject = useUpdateProject(projectId)
   const deleteProject = useDeleteProject()
+  const setProjectArchived = useSetProjectArchived()
   const createTask = useCreateTask(projectId)
   const updateTask = useUpdateTask(projectId)
   const deleteTask = useDeleteTask(projectId)
@@ -216,6 +226,16 @@ export function ProjectDetailPage() {
 
   const handleStatusChange = (taskId: number, status: TaskStatus) => {
     updateTaskStatus.mutate({ taskId, status })
+  }
+
+  const handleSetArchived = async (archived: boolean) => {
+    try {
+      await setProjectArchived.mutateAsync({ projectId, archived })
+      showToast(archived ? 'Project archived' : 'Project restored')
+      setArchiveProjectOpen(false)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update project', 'error')
+    }
   }
 
   const handleConfirmDeleteProject = async () => {
@@ -271,7 +291,7 @@ export function ProjectDetailPage() {
   }
 
   const isArchived = project.status === 'archived'
-  const canCreateTasks = isManagerOrAdmin && !isArchived
+  const canEdit = isManagerOrAdmin && !isArchived
 
   return (
     <div className="space-y-6">
@@ -324,7 +344,7 @@ export function ProjectDetailPage() {
               <Users className="h-3.5 w-3.5 text-stone-500" />
               Members{members ? ` (${members.length})` : ''}
             </button>
-            {isManagerOrAdmin && (
+            {canEdit && (
               <>
                 <button
                   type="button"
@@ -334,20 +354,18 @@ export function ProjectDetailPage() {
                   <Pencil className="h-3.5 w-3.5 text-stone-500" />
                   Edit
                 </button>
-                {canCreateTasks && (
-                  <button
-                    type="button"
-                    onClick={() => openCreateTask('todo')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
-                  >
-                    <Plus className="h-4 w-4" />
-                    New Task
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => openCreateTask('todo')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
+                >
+                  <Plus className="h-4 w-4" />
+                  New Task
+                </button>
               </>
             )}
 
-            {(tasks.length > 0 || isAdmin) && (
+            {(tasks.length > 0 || canEdit || isAdmin) && (
               <div ref={actionsMenuRef} className="relative">
                 <button
                   type="button"
@@ -382,6 +400,20 @@ export function ProjectDetailPage() {
                         Export CSV
                       </button>
                     )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActionsOpen(false)
+                          setArchiveProjectOpen(true)
+                        }}
+                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-xs font-medium text-stone-700 hover:bg-stone-50"
+                      >
+                        <Archive className="h-3.5 w-3.5 text-stone-400" />
+                        Archive project
+                      </button>
+                    )}
                     {isAdmin && (
                       <button
                         type="button"
@@ -405,9 +437,23 @@ export function ProjectDetailPage() {
       </div>
 
       {isArchived && (
-        <p className="rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-sm text-stone-600">
-          This project is archived, so new tasks can&apos;t be added.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-sm text-stone-600">
+          <p>
+            Archived{project.archived_by ? ` by ${project.archived_by.full_name}` : ''} on{' '}
+            {formatDate(project.archived_at)}. This project and its tasks are read-only.
+          </p>
+          {isManagerOrAdmin && (
+            <button
+              type="button"
+              onClick={() => handleSetArchived(false)}
+              disabled={setProjectArchived.isPending}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-60"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-stone-500" />
+              Restore project
+            </button>
+          )}
+        </div>
       )}
 
       {/* Borderless toolbar directly on canvas — single clean row on desktop */}
@@ -559,11 +605,11 @@ export function ProjectDetailPage() {
           <p className="mt-1 max-w-sm text-sm text-stone-500">
             {hasActiveFilters
               ? 'Try adjusting your search or filter selections.'
-              : canCreateTasks
+              : canEdit
                 ? 'Add the first task to start tracking progress in this project.'
                 : 'No tasks have been added to this project yet.'}
           </p>
-          {!hasActiveFilters && canCreateTasks && (
+          {!hasActiveFilters && canEdit && (
             <button
               type="button"
               onClick={() => openCreateTask('todo')}
@@ -579,7 +625,7 @@ export function ProjectDetailPage() {
           {viewMode === 'kanban' ? (
             <KanbanBoard
               tasks={tasks}
-              canManageTasks={isManagerOrAdmin}
+              canManageTasks={canEdit}
               currentUserId={user?.id ?? -1}
               activeStatusFilter={statusFilter}
               onStatusChange={handleStatusChange}
@@ -591,7 +637,7 @@ export function ProjectDetailPage() {
           ) : (
             <TaskTable
               tasks={tasks}
-              canManageTasks={isManagerOrAdmin}
+              canManageTasks={canEdit}
               currentUserId={user?.id ?? -1}
               onStatusChange={handleStatusChange}
               onSelect={(task) => setSelectedTaskId(task.id)}
@@ -634,7 +680,7 @@ export function ProjectDetailPage() {
       {/* Detail Slide-Over Drawer with Activity Log */}
       <TaskDetailDrawer
         task={selectedTask}
-        canManageTasks={isManagerOrAdmin}
+        canManageTasks={canEdit}
         currentUserId={user?.id ?? -1}
         onClose={() => setSelectedTaskId(null)}
         onStatusChange={handleStatusChange}
@@ -647,8 +693,25 @@ export function ProjectDetailPage() {
         open={membersOpen}
         projectId={projectId}
         users={users}
-        canManage={isManagerOrAdmin}
+        canManage={canEdit}
         onClose={() => setMembersOpen(false)}
+      />
+
+      <ConfirmModal
+        open={archiveProjectOpen}
+        onClose={() => setArchiveProjectOpen(false)}
+        title="Archive Project"
+        confirmLabel="Archive Project"
+        pendingLabel="Archiving..."
+        isPending={setProjectArchived.isPending}
+        onConfirm={() => handleSetArchived(true)}
+        message={
+          <>
+            <span className="font-semibold text-stone-900">{project.name}</span> will move to the
+            archived list, and its tasks will become read-only. Nothing is deleted, and you can
+            restore it at any time.
+          </>
+        }
       />
 
       <ProjectFormModal

@@ -2,7 +2,8 @@ import type { ProjectStatus, Task, TaskPriority, TaskStatus, UserRole } from '..
 
 export const TASK_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
 export const TASK_PRIORITIES: TaskPriority[] = ['low', 'medium', 'high', 'urgent']
-export const PROJECT_STATUSES: ProjectStatus[] = ['active', 'completed', 'archived']
+// Archiving has its own action, so it is not a status people can pick.
+export const EDITABLE_PROJECT_STATUSES: ProjectStatus[] = ['active', 'completed']
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   todo: 'Todo',

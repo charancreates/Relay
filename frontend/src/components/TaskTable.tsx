@@ -47,7 +47,9 @@ export function TaskTable({
           </thead>
           <tbody className="divide-y divide-stone-100">
             {tasks.map((task) => {
-              const canChangeStatus = canManageTasks || task.assignee_id === currentUserId
+              const canChangeStatus =
+                !task.project_is_archived &&
+                (canManageTasks || task.assignee_id === currentUserId)
               const overdue = isTaskOverdue(task)
               const dueSoon = isTaskDueSoon(task)
               return (

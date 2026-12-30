@@ -50,6 +50,7 @@ class TaskResponse(BaseModel):
     due_date: date | None
     estimated_hours: float | None = None
     project_id: int
+    project_is_archived: bool
     assignee_id: int | None
     assignee: UserSummary | None = None
     created_at: datetime
