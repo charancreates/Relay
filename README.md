@@ -12,7 +12,8 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Projects:** Create, list (paginated with live status progress bars), filter by status, view details, update, and cascade-delete. Gracefully handles 0-task projects.
 - **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`To Do`, `In Progress`, `Review`, `Completed`), drag-and-drop Kanban board with saved card positions (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
-- **Notifications:** Unread count in the sidebar (refreshed every 30 seconds), full history, and mark one or all as read. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Nobody is notified about their own actions, and users can only read their own notifications.
+- **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`.
+- **Notifications:** Unread count in the sidebar (refreshed every 30 seconds), full history, and mark one or all as read. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people are told too. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
 ---
@@ -144,6 +145,8 @@ frontend/src/
 | Create / edit projects & tasks, delete tasks | No (`403`) | Yes | Yes |
 | Add / remove project members | No (`403`) | Yes | Yes |
 | Archive / restore projects | No (`403`) | Yes | Yes |
+| Comment on tasks, delete own comments | Yes | Yes | Yes |
+| Delete other people's comments | No (`403`) | Yes | Yes |
 | Delete projects | No (`403`) | No (`403`) | Yes |
 | Add Employee member | No (`403`) | Yes | Yes |
 | Add Manager / Admin, change roles, deactivate/remove members | No (`403`) | No (`403`) | Yes |
@@ -173,6 +176,8 @@ erDiagram
     PROJECTS ||--o{ NOTIFICATIONS : about
     USERS ||--o{ TASKS : assigned_optional
     TASKS ||--o{ TASK_ACTIVITIES : logs
+    TASKS ||--o{ TASK_COMMENTS : has
+    USERS ||--o{ TASK_COMMENTS : writes
     USERS ||--o{ TASK_ACTIVITIES : acts_optional
 
     ORGANIZATIONS {
@@ -260,6 +265,9 @@ erDiagram
 | `PATCH` | `/tasks/{id}` | Manager / Admin | Partial task update + activity records |
 | `PATCH` | `/tasks/{id}/status` | Assigned / Manager / Admin | Fast status update + activity record |
 | `PATCH` | `/tasks/{id}/move` | Assigned / Manager / Admin | Move a card on the board: `status`, plus `before_task_id` for its place in the column |
+| `GET` | `/tasks/{id}/comments` | Any | Task comments, oldest first |
+| `POST` | `/tasks/{id}/comments` | Any | Add a comment. `@Full Name` notifies that person |
+| `DELETE` | `/tasks/{id}/comments/{comment_id}` | Author / Manager / Admin | Delete a comment |
 | `DELETE` | `/tasks/{id}` | Manager / Admin | Delete task |
 
 ---

@@ -6,7 +6,9 @@ from app.db.session import get_db
 from app.models.enums import SortOrder, TaskPriority, TaskSortBy, TaskStatus
 from app.models.task import Task
 from app.models.task_activity import TaskActivity
+from app.models.task_comment import TaskComment
 from app.models.user import User
+from app.schemas.comment import CommentCreate, CommentResponse
 from app.schemas.common import PaginatedResponse
 from app.schemas.task import (
     TaskActivityResponse,
@@ -16,6 +18,7 @@ from app.schemas.task import (
     TaskStatusUpdate,
     TaskUpdate,
 )
+from app.services.task_comment_service import TaskCommentService
 from app.services.task_service import TaskService
 
 router = APIRouter()
@@ -115,4 +118,40 @@ def delete_task(
     current_user: User = Depends(require_manager_or_admin),
 ) -> Response:
     TaskService(db).delete_task(task_id, organization_id=current_user.organization_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{task_id}/comments", response_model=list[CommentResponse])
+def list_task_comments(
+    task_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[TaskComment]:
+    return TaskCommentService(db).list_comments(
+        task_id, organization_id=current_user.organization_id
+    )
+
+
+@router.post(
+    "/{task_id}/comments",
+    response_model=CommentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_task_comment(
+    task_id: int,
+    payload: CommentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TaskComment:
+    return TaskCommentService(db).add_comment(task_id, payload.body, current_user=current_user)
+
+
+@router.delete("/{task_id}/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task_comment(
+    task_id: int,
+    comment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    TaskCommentService(db).delete_comment(task_id, comment_id, current_user=current_user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

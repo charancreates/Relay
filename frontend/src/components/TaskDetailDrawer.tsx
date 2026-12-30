@@ -23,6 +23,7 @@ import {
 } from '../lib/format'
 import type { Task, TaskActivity, TaskStatus } from '../types/api'
 import { PriorityBadge, TaskStatusBadge } from './Badges'
+import { TaskComments } from './TaskComments'
 
 interface TaskDetailDrawerProps {
   task: Task | null
@@ -237,6 +238,8 @@ export function TaskDetailDrawer({
               {task.description || 'No description provided.'}
             </p>
           </section>
+
+          <TaskComments key={task.id} taskId={task.id} isReadOnly={isReadOnly} />
 
           {/* Activity Log */}
           <section>
