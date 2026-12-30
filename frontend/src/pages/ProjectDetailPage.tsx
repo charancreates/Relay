@@ -837,7 +837,7 @@ export function ProjectDetailPage() {
         open={deleteProjectOpen}
         onClose={() => setDeleteProjectOpen(false)}
         title="Delete Project"
-        description="This permanently removes the project with all of its tasks and issues."
+        description="This permanently removes the project with all of its tasks, issues and files."
         confirmLabel="Delete Project"
         isPending={deleteProject.isPending}
         onConfirm={handleConfirmDeleteProject}
