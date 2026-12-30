@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Archive,
   ArrowLeft,
+  CircleAlert,
   ChevronLeft,
   ChevronRight,
   Columns3,
   Download,
   Inbox,
+  ListTodo,
   Loader2,
   MoreHorizontal,
   Paperclip,
@@ -25,6 +27,7 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { KanbanBoard } from '../components/KanbanBoard'
 import { Modal } from '../components/Modal'
 import { ProjectFormModal } from '../components/ProjectFormModal'
+import { ProjectIssues } from '../components/ProjectIssues'
 import { ProjectMembersModal } from '../components/ProjectMembersModal'
 import { TaskDetailDrawer } from '../components/TaskDetailDrawer'
 import { TaskFormModal } from '../components/TaskFormModal'
@@ -94,6 +97,7 @@ export function ProjectDetailPage() {
 
   // Initialize controls from URL query params so refreshes and shared links preserve state.
   const viewMode = (searchParams.get('view') === 'table' ? 'table' : 'kanban') as ViewMode
+  const isIssuesTab = searchParams.get('tab') === 'issues'
   const isKanban = viewMode === 'kanban'
   const statusFilter = (
     TASK_STATUSES.includes(searchParams.get('status') as TaskStatus)
@@ -174,6 +178,7 @@ export function ProjectDetailPage() {
   const selectedTaskId = Number(searchParams.get('task')) || null
   const setSelectedTaskId = (taskId: number | null) =>
     updateParam({ task: taskId === null ? null : String(taskId) })
+  const selectedIssueId = Number(searchParams.get('issue')) || null
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [defaultTaskStatus, setDefaultTaskStatus] = useState<TaskStatus>('todo')
@@ -473,7 +478,8 @@ export function ProjectDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-sm text-stone-600">
           <p>
             Archived{project.archived_by ? ` by ${project.archived_by.full_name}` : ''} on{' '}
-            {formatDate(project.archived_at)}. This project and its tasks are read-only.
+            {formatDate(project.archived_at)}. This project, its tasks and
+            its issues are read-only.
           </p>
           {isManagerOrAdmin && (
             <button
@@ -489,228 +495,264 @@ export function ProjectDetailPage() {
         </div>
       )}
 
-      {/* Borderless toolbar directly on canvas — single clean row on desktop */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
-          <div className="relative min-w-[180px] flex-1 lg:max-w-[240px]">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search tasks..."
-              className="w-full rounded-lg border border-stone-200/90 bg-white py-1.5 pr-3 pl-8 text-[13px] text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
-            />
-          </div>
-
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => updateParam({ status: e.target.value || null, page: null })}
-            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+      <nav className="flex gap-6 border-b border-stone-200" aria-label="Project sections">
+        {[
+          { label: 'Tasks', tab: null, isActive: !isIssuesTab, Icon: ListTodo },
+          { label: 'Issues', tab: 'issues', isActive: isIssuesTab, Icon: CircleAlert },
+        ].map(({ label, tab, isActive, Icon }) => (
+          <button
+            key={label}
+            type="button"
+            aria-current={isActive ? 'page' : undefined}
+            onClick={() => updateParam({ tab, task: null, issue: null })}
+            className={`-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-sm font-semibold ${
+              isActive
+                ? 'border-orange-700 text-stone-900'
+                : 'border-transparent text-stone-500 hover:text-stone-900'
+            }`}
           >
-            <option value="">All statuses</option>
-            {TASK_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {TASK_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
+            <Icon className="h-4 w-4" />
+            {label}
+          </button>
+        ))}
+      </nav>
 
-          <select
-            aria-label="Filter by priority"
-            value={priorityFilter}
-            onChange={(e) => updateParam({ priority: e.target.value || null, page: null })}
-            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
-          >
-            <option value="">All priorities</option>
-            {TASK_PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {TASK_PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by assignee"
-            value={assigneeFilter === '' ? '' : String(assigneeFilter)}
-            onChange={(e) => updateParam({ assignee: e.target.value || null, page: null })}
-            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
-          >
-            <option value="">All assignees</option>
-            <option value="unassigned">Unassigned</option>
-            {users.map((u) => (
-              <option key={u.id} value={String(u.id)}>
-                {u.full_name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Sort tasks"
-            hidden={isKanban}
-            value={sortOption}
-            onChange={(e) => updateParam({ sort: e.target.value, page: null })}
-            className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
-          >
-            <option value="priority_desc">Priority: High → Low</option>
-            <option value="priority_asc">Priority: Low → High</option>
-            <option value="due_asc">Due date: Soonest</option>
-            <option value="due_desc">Due date: Latest</option>
-            <option value="estimate_desc">Estimate: Longest</option>
-            <option value="estimate_asc">Estimate: Shortest</option>
-            <option value="created_desc">Newest first</option>
-            <option value="created_asc">Oldest first</option>
-          </select>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchInput('')
-                updateParam({
-                  q: null,
-                  status: null,
-                  priority: null,
-                  assignee: null,
-                  page: null,
-                })
-              }}
-              className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-200/70 hover:text-stone-900"
-            >
-              Clear
-            </button>
-          )}
-
-          {/* View toggle pinned to the right on the same row */}
-          <div
-            className="ml-auto inline-flex shrink-0 rounded-lg bg-[#E9E6DE] p-0.5"
-            role="group"
-            aria-label="Switch task view"
-          >
-            <button
-              type="button"
-              onClick={() => updateParam({ view: 'kanban' })}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
-                viewMode === 'kanban'
-                  ? 'bg-white text-stone-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <Columns3 className="h-3.5 w-3.5" />
-              Kanban
-            </button>
-            <button
-              type="button"
-              onClick={() => updateParam({ view: 'table' })}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
-                viewMode === 'table'
-                  ? 'bg-white text-stone-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              Table
-            </button>
-          </div>
-        </div>
-
-        {/* Subtle bar ONLY when switching search/filter/sort — never during Kanban drag */}
-        <div className="h-0.5 w-full overflow-hidden rounded-full bg-transparent">
-          {tasksArePlaceholder && (
-            <div className="h-full w-full animate-pulse rounded-full bg-orange-500/65" />
-          )}
-        </div>
-      </div>
-
-      {/* Tasks area */}
-      {tasksLoading ? (
-        <div className="grid animate-pulse grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-80 rounded-2xl border border-stone-200/80 bg-stone-100/70" />
-          ))}
-        </div>
-      ) : tasks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
-          <Inbox className="h-10 w-10 text-stone-300" />
-          <h3 className="mt-3 text-base font-semibold text-stone-900">
-            {hasActiveFilters ? 'No matching tasks' : 'No tasks yet'}
-          </h3>
-          <p className="mt-1 max-w-sm text-sm text-stone-500">
-            {hasActiveFilters
-              ? 'Try adjusting your search or filter selections.'
-              : canEdit
-                ? 'Add the first task to start tracking progress in this project.'
-                : 'No tasks have been added to this project yet.'}
-          </p>
-          {!hasActiveFilters && canEdit && (
-            <button
-              type="button"
-              onClick={() => openCreateTask('todo')}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
-            >
-              <Plus className="h-4 w-4" />
-              Create first task
-            </button>
-          )}
-        </div>
+      {isIssuesTab ? (
+        <ProjectIssues
+          projectId={projectId}
+          members={members ?? []}
+          isArchived={isArchived}
+          selectedIssueId={selectedIssueId}
+          onSelect={(issueId) =>
+            updateParam({ issue: issueId === null ? null : String(issueId) })
+          }
+        />
       ) : (
-        <div className="space-y-4">
-          {isKanban ? (
-            <KanbanBoard
-              tasks={tasks}
-              canManageTasks={canEdit}
-              currentUserId={user?.id ?? -1}
-              activeStatusFilter={statusFilter}
-              onMove={(taskId, status, beforeTaskId) =>
-                moveTask.mutate({ taskId, status, beforeTaskId })
-              }
-              onSelect={(task) => setSelectedTaskId(task.id)}
-              onEdit={openEditTask}
-              onDelete={setDeleteTaskTarget}
-              onQuickAdd={isArchived ? undefined : openCreateTask}
-            />
-          ) : (
-            <TaskTable
-              tasks={tasks}
-              canManageTasks={canEdit}
-              currentUserId={user?.id ?? -1}
-              onStatusChange={handleStatusChange}
-              onSelect={(task) => setSelectedTaskId(task.id)}
-              onEdit={openEditTask}
-              onDelete={setDeleteTaskTarget}
-            />
-          )}
+        <>
+          {/* Borderless toolbar directly on canvas — single clean row on desktop */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+              <div className="relative min-w-[180px] flex-1 lg:max-w-[240px]">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search tasks..."
+                  className="w-full rounded-lg border border-stone-200/90 bg-white py-1.5 pr-3 pl-8 text-[13px] text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+                />
+              </div>
 
-          {!isKanban && totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-stone-200/80 pt-3">
-              <p className="text-xs text-stone-500">
-                Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalTasks)} of{' '}
-                {totalTasks} tasks
-              </p>
-              <div className="flex items-center gap-2">
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => updateParam({ status: e.target.value || null, page: null })}
+                className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+              >
+                <option value="">All statuses</option>
+                {TASK_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {TASK_STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by priority"
+                value={priorityFilter}
+                onChange={(e) => updateParam({ priority: e.target.value || null, page: null })}
+                className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+              >
+                <option value="">All priorities</option>
+                {TASK_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {TASK_PRIORITY_LABELS[p]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by assignee"
+                value={assigneeFilter === '' ? '' : String(assigneeFilter)}
+                onChange={(e) => updateParam({ assignee: e.target.value || null, page: null })}
+                className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+              >
+                <option value="">All assignees</option>
+                <option value="unassigned">Unassigned</option>
+                {users.map((u) => (
+                  <option key={u.id} value={String(u.id)}>
+                    {u.full_name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Sort tasks"
+                hidden={isKanban}
+                value={sortOption}
+                onChange={(e) => updateParam({ sort: e.target.value, page: null })}
+                className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+              >
+                <option value="priority_desc">Priority: High → Low</option>
+                <option value="priority_asc">Priority: Low → High</option>
+                <option value="due_asc">Due date: Soonest</option>
+                <option value="due_desc">Due date: Latest</option>
+                <option value="estimate_desc">Estimate: Longest</option>
+                <option value="estimate_asc">Estimate: Shortest</option>
+                <option value="created_desc">Newest first</option>
+                <option value="created_asc">Oldest first</option>
+              </select>
+
+              {hasActiveFilters && (
                 <button
                   type="button"
-                  disabled={page === 0}
-                  onClick={() => updateParam({ page: String(page - 1) })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                  onClick={() => {
+                    setSearchInput('')
+                    updateParam({
+                      q: null,
+                      status: null,
+                      priority: null,
+                      assignee: null,
+                      page: null,
+                    })
+                  }}
+                  className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-200/70 hover:text-stone-900"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  Prev
+                  Clear
+                </button>
+              )}
+
+              {/* View toggle pinned to the right on the same row */}
+              <div
+                className="ml-auto inline-flex shrink-0 rounded-lg bg-[#E9E6DE] p-0.5"
+                role="group"
+                aria-label="Switch task view"
+              >
+                <button
+                  type="button"
+                  onClick={() => updateParam({ view: 'kanban' })}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                    viewMode === 'kanban'
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <Columns3 className="h-3.5 w-3.5" />
+                  Kanban
                 </button>
                 <button
                   type="button"
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => updateParam({ page: String(page + 1) })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                  onClick={() => updateParam({ view: 'table' })}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                    viewMode === 'table'
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
                 >
-                  Next
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <Table2 className="h-3.5 w-3.5" />
+                  Table
                 </button>
               </div>
             </div>
+
+            {/* Subtle bar ONLY when switching search/filter/sort — never during Kanban drag */}
+            <div className="h-0.5 w-full overflow-hidden rounded-full bg-transparent">
+              {tasksArePlaceholder && (
+                <div className="h-full w-full animate-pulse rounded-full bg-orange-500/65" />
+              )}
+            </div>
+          </div>
+
+          {/* Tasks area */}
+          {tasksLoading ? (
+            <div className="grid animate-pulse grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-80 rounded-2xl border border-stone-200/80 bg-stone-100/70" />
+              ))}
+            </div>
+          ) : tasks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
+              <Inbox className="h-10 w-10 text-stone-300" />
+              <h3 className="mt-3 text-base font-semibold text-stone-900">
+                {hasActiveFilters ? 'No matching tasks' : 'No tasks yet'}
+              </h3>
+              <p className="mt-1 max-w-sm text-sm text-stone-500">
+                {hasActiveFilters
+                  ? 'Try adjusting your search or filter selections.'
+                  : canEdit
+                    ? 'Add the first task to start tracking progress in this project.'
+                    : 'No tasks have been added to this project yet.'}
+              </p>
+              {!hasActiveFilters && canEdit && (
+                <button
+                  type="button"
+                  onClick={() => openCreateTask('todo')}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create first task
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {isKanban ? (
+                <KanbanBoard
+                  tasks={tasks}
+                  canManageTasks={canEdit}
+                  currentUserId={user?.id ?? -1}
+                  activeStatusFilter={statusFilter}
+                  onMove={(taskId, status, beforeTaskId) =>
+                    moveTask.mutate({ taskId, status, beforeTaskId })
+                  }
+                  onSelect={(task) => setSelectedTaskId(task.id)}
+                  onEdit={openEditTask}
+                  onDelete={setDeleteTaskTarget}
+                  onQuickAdd={isArchived ? undefined : openCreateTask}
+                />
+              ) : (
+                <TaskTable
+                  tasks={tasks}
+                  canManageTasks={canEdit}
+                  currentUserId={user?.id ?? -1}
+                  onStatusChange={handleStatusChange}
+                  onSelect={(task) => setSelectedTaskId(task.id)}
+                  onEdit={openEditTask}
+                  onDelete={setDeleteTaskTarget}
+                />
+              )}
+
+              {!isKanban && totalPages > 1 && (
+                <div className="flex items-center justify-between border-t border-stone-200/80 pt-3">
+                  <p className="text-xs text-stone-500">
+                    Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalTasks)} of{' '}
+                    {totalTasks} tasks
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={page === 0}
+                      onClick={() => updateParam({ page: String(page - 1) })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page + 1 >= totalPages}
+                      onClick={() => updateParam({ page: String(page + 1) })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                    >
+                      Next
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
 
       {/* Detail Slide-Over Drawer with Activity Log */}
@@ -755,8 +797,8 @@ export function ProjectDetailPage() {
         message={
           <>
             <span className="font-semibold text-stone-900">{project.name}</span> will move to the
-            archived list, and its tasks will become read-only. Nothing is deleted, and you can
-            restore it at any time.
+            archived list, and its tasks and issues will become read-only. Nothing is deleted, and
+            you can restore it at any time.
           </>
         }
       />
@@ -795,7 +837,7 @@ export function ProjectDetailPage() {
         open={deleteProjectOpen}
         onClose={() => setDeleteProjectOpen(false)}
         title="Delete Project"
-        description="This permanently removes the project and all of its tasks."
+        description="This permanently removes the project with all of its tasks and issues."
         confirmLabel="Delete Project"
         isPending={deleteProject.isPending}
         onConfirm={handleConfirmDeleteProject}

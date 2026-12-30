@@ -62,7 +62,7 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [x] feature/task-comments: task comments and @mentions.
 
-[ ] feature/issues: assignee, severity, status, reopening, optional task link, comments, activity history, and notifications.
+[x] feature/issues: assignee, severity, status, reopening, optional task link, comments, activity history, and notifications.
 
 [x] feature/attachments: image and PDF upload, preview, download and delete for projects and tasks.
 

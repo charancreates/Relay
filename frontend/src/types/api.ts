@@ -271,6 +271,7 @@ export interface AppNotification {
   actor: UserSummary | null
   project_id: number
   task_id: number | null
+  issue_id: number | null
   read_at: string | null
   created_at: string
 }
@@ -281,6 +282,43 @@ export interface Comment {
   author: UserSummary | null
   created_at: string
 }
+
+export type IssueSeverity = 'critical' | 'high' | 'medium' | 'low'
+export type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
+
+export interface Issue {
+  id: number
+  project_id: number
+  project_is_archived: boolean
+  title: string
+  description: string | null
+  severity: IssueSeverity
+  status: IssueStatus
+  reporter: UserSummary | null
+  assignee: UserSummary | null
+  task: { id: number; title: string } | null
+  created_at: string
+  updated_at: string
+}
+
+export interface IssueFilters {
+  status?: IssueStatus
+  severity?: IssueSeverity
+  assignee_id?: number
+}
+
+export interface IssueFormValues {
+  title: string
+  description: string | null
+  severity: IssueSeverity
+  assignee_id: number | null
+  task_id: number | null
+}
+
+export type IssueCreatePayload = IssueFormValues & { project_id: number }
+export type IssueUpdatePayload = Partial<IssueFormValues> & { status?: IssueStatus }
+
+export type IssueActivity = Omit<TaskActivity, 'task_id'>
 
 export interface Attachment {
   id: number

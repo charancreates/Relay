@@ -1,4 +1,12 @@
-import type { ProjectStatus, Task, TaskPriority, TaskStatus, UserRole } from '../types/api'
+import type {
+  IssueSeverity,
+  IssueStatus,
+  ProjectStatus,
+  Task,
+  TaskPriority,
+  TaskStatus,
+  UserRole,
+} from '../types/api'
 
 export const TASK_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'review', 'done']
 export const TASK_PRIORITIES: TaskPriority[] = ['low', 'medium', 'high', 'urgent']
@@ -17,6 +25,23 @@ export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
   medium: 'Medium',
   high: 'High',
   urgent: 'Urgent',
+}
+
+export const ISSUE_SEVERITIES: IssueSeverity[] = ['critical', 'high', 'medium', 'low']
+export const ISSUE_STATUSES: IssueStatus[] = ['open', 'in_progress', 'resolved', 'closed']
+
+export const ISSUE_SEVERITY_LABELS: Record<IssueSeverity, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+}
+
+export const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+  open: 'Open',
+  in_progress: 'In Progress',
+  resolved: 'Resolved',
+  closed: 'Closed',
 }
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
