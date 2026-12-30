@@ -265,6 +265,9 @@ export function ProjectDetailPage() {
     )
   }
 
+  const isArchived = project.status === 'archived'
+  const canCreateTasks = isManagerOrAdmin && !isArchived
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -318,14 +321,16 @@ export function ProjectDetailPage() {
                   <Pencil className="h-3.5 w-3.5 text-stone-500" />
                   Edit
                 </button>
-                <button
-                  type="button"
-                  onClick={() => openCreateTask('todo')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
-                >
-                  <Plus className="h-4 w-4" />
-                  New Task
-                </button>
+                {canCreateTasks && (
+                  <button
+                    type="button"
+                    onClick={() => openCreateTask('todo')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800"
+                  >
+                    <Plus className="h-4 w-4" />
+                    New Task
+                  </button>
+                )}
               </>
             )}
 
@@ -385,6 +390,12 @@ export function ProjectDetailPage() {
           </div>
         </div>
       </div>
+
+      {isArchived && (
+        <p className="rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-sm text-stone-600">
+          This project is archived, so new tasks can&apos;t be added.
+        </p>
+      )}
 
       {/* Borderless toolbar directly on canvas — single clean row on desktop */}
       <div className="space-y-2">
@@ -535,11 +546,11 @@ export function ProjectDetailPage() {
           <p className="mt-1 max-w-sm text-sm text-stone-500">
             {hasActiveFilters
               ? 'Try adjusting your search or filter selections.'
-              : isManagerOrAdmin
+              : canCreateTasks
                 ? 'Add the first task to start tracking progress in this project.'
                 : 'No tasks have been added to this project yet.'}
           </p>
-          {!hasActiveFilters && isManagerOrAdmin && (
+          {!hasActiveFilters && canCreateTasks && (
             <button
               type="button"
               onClick={() => openCreateTask('todo')}
@@ -562,7 +573,7 @@ export function ProjectDetailPage() {
               onSelect={(task) => setSelectedTaskId(task.id)}
               onEdit={openEditTask}
               onDelete={setDeleteTaskTarget}
-              onQuickAdd={openCreateTask}
+              onQuickAdd={isArchived ? undefined : openCreateTask}
             />
           ) : (
             <TaskTable

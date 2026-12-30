@@ -46,7 +46,7 @@ Phase 5: Deploy & Submission
 
 Phase 6: Collaboration Extension (one branch and PR per item)
 
-[ ] chore/ci-and-pr-template: PR checks for backend tests, migrations and frontend build, plus a PR template.
+[x] chore/ci-and-pr-template: PR checks for backend tests, migrations and frontend build, plus a PR template.
 
 [ ] fix/block-tasks-in-archived-projects: refuse new tasks in archived projects, then cherry-pick the fix to main.
 
