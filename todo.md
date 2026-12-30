@@ -58,7 +58,7 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [x] feature/kanban-board: Review column, saved card positions, and a board query separate from the table.
 
-[ ] feature/notifications: bell, unread count, history, mark one or all as read.
+[x] feature/notifications: bell, unread count, history, mark one or all as read.
 
 [ ] feature/task-comments: task comments and @mentions.
 
