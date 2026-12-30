@@ -50,6 +50,12 @@ def _ensure_database_exists(test_url_str: str) -> None:
 TEST_DATABASE_URL = _get_test_database_url()
 
 
+@pytest.fixture(autouse=True)
+def local_storage(monkeypatch):
+    """Tests must never touch the real Supabase bucket set in a developer's .env."""
+    monkeypatch.setattr(settings, "SUPABASE_URL", "")
+
+
 @pytest.fixture(scope="session")
 def test_engine():
     _ensure_database_exists(TEST_DATABASE_URL)
