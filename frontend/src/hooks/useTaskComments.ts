@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../lib/api'
-import type { Comment } from '../types/api'
+import type { Comment, CommentCreatePayload } from '../types/api'
 
 const commentsKey = (taskId: number) => ['task-comments', taskId]
 
@@ -14,8 +14,8 @@ export function useTaskComments(taskId: number) {
 export function useAddTaskComment(taskId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: string) =>
-      apiRequest<Comment>(`/tasks/${taskId}/comments`, { method: 'POST', body: { body } }),
+    mutationFn: (body: CommentCreatePayload) =>
+      apiRequest<Comment>(`/tasks/${taskId}/comments`, { method: 'POST', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(taskId) }),
   })
 }

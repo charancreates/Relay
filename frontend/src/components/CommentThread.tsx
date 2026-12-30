@@ -4,7 +4,7 @@ import { useUsers } from '../hooks/useUsers'
 import { useAuth } from '../lib/auth'
 import { formatRelativeTime, getInitials } from '../lib/format'
 import { useToast } from '../lib/toast'
-import type { Comment, UserSummary } from '../types/api'
+import type { Comment, CommentCreatePayload, UserSummary } from '../types/api'
 import { MentionTextarea } from './MentionTextarea'
 
 interface CommentThreadProps {
@@ -12,7 +12,7 @@ interface CommentThreadProps {
   isError: boolean
   isReadOnly: boolean
   isSaving: boolean
-  onAdd: (body: string) => Promise<unknown>
+  onAdd: (comment: CommentCreatePayload) => Promise<unknown>
   onDelete: (commentId: number) => Promise<unknown>
 }
 
@@ -36,6 +36,82 @@ function CommentBody({ body, users }: { body: string; users: UserSummary[] }) {
   )
 }
 
+interface CommentFormProps {
+  users: UserSummary[]
+  label: string
+  placeholder: string
+  submitLabel: string
+  initialBody?: string
+  isSaving: boolean
+  onSubmit: (body: string) => Promise<unknown>
+  /** Shows a Cancel button, and puts the cursor in the box straight away. */
+  onCancel?: () => void
+}
+
+function CommentForm({
+  users,
+  label,
+  placeholder,
+  submitLabel,
+  initialBody = '',
+  isSaving,
+  onSubmit,
+  onCancel,
+}: CommentFormProps) {
+  const { showToast } = useToast()
+  const [body, setBody] = useState(initialBody)
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!body.trim()) return
+    try {
+      await onSubmit(body.trim())
+      setBody('')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to add comment', 'error')
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !onCancel) return
+        e.stopPropagation() // Close the reply box, not the panel around it.
+        onCancel()
+      }}
+      className="mt-3 space-y-2"
+    >
+      <MentionTextarea
+        value={body}
+        onChange={setBody}
+        users={users}
+        label={label}
+        placeholder={placeholder}
+        autoFocus={onCancel !== undefined}
+      />
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={!body.trim() || isSaving}
+          className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+        >
+          {isSaving ? 'Posting...' : submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 export function CommentThread({
   comments,
   isError,
@@ -48,25 +124,68 @@ export function CommentThread({
   const { showToast } = useToast()
   const { data: usersData } = useUsers({ activeOnly: true })
   const users = usersData?.items ?? []
-  const [body, setBody] = useState('')
+  const [replyingTo, setReplyingTo] = useState<Comment | null>(null)
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!body.trim()) return
-    try {
-      await onAdd(body.trim())
-      setBody('')
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to add comment', 'error')
-    }
-  }
+  const visibleCount = comments?.filter((comment) => !comment.is_deleted).length ?? 0
+  const topLevel = comments?.filter((comment) => comment.parent_id === null) ?? []
 
   const handleDelete = async (commentId: number) => {
     try {
       await onDelete(commentId)
+      if (replyingTo?.id === commentId) setReplyingTo(null)
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to delete comment', 'error')
     }
+  }
+
+  const renderComment = (comment: Comment) => {
+    if (comment.is_deleted) {
+      return <p className="text-sm text-stone-500 italic">This comment was deleted.</p>
+    }
+    const authorName = comment.author?.full_name ?? 'Removed user'
+    return (
+      <div className="flex gap-2.5">
+        <span
+          aria-hidden="true"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200 text-[10px] font-semibold text-stone-700"
+        >
+          {getInitials(comment.author?.full_name ?? '')}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm font-semibold text-stone-900">{authorName}</span>
+            <span className="text-[11px] text-stone-500">
+              {formatRelativeTime(comment.created_at)}
+            </span>
+          </div>
+          <p className="mt-0.5 text-sm break-words whitespace-pre-wrap text-stone-700">
+            <CommentBody body={comment.body} users={users} />
+          </p>
+          {!isReadOnly && (
+            <div className="mt-1 flex gap-3 text-[11px] font-semibold text-stone-500">
+              <button
+                type="button"
+                onClick={() => setReplyingTo(comment)}
+                className="hover:text-stone-900"
+                aria-label={`Reply to ${authorName}`}
+              >
+                Reply
+              </button>
+              {(isManagerOrAdmin || comment.author?.id === user?.id) && (
+                <button
+                  type="button"
+                  onClick={() => handleDelete(comment.id)}
+                  className="hover:text-rose-700"
+                  aria-label={`Delete comment by ${authorName}`}
+                >
+                  Delete
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -74,7 +193,7 @@ export function CommentThread({
       <div className="flex items-center gap-2">
         <MessageSquare className="h-4 w-4 text-orange-700" />
         <h3 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
-          Comments{comments && comments.length > 0 ? ` (${comments.length})` : ''}
+          Comments{visibleCount > 0 ? ` (${visibleCount})` : ''}
         </h3>
       </div>
 
@@ -82,60 +201,55 @@ export function CommentThread({
       {comments?.length === 0 && <p className="mt-3 text-xs text-stone-500">No comments yet.</p>}
 
       <ul className="mt-3 space-y-4">
-        {comments?.map((comment) => (
-          <li key={comment.id} className="flex gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200 text-[10px] font-semibold text-stone-700"
-            >
-              {getInitials(comment.author?.full_name ?? '')}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2">
-                <span className="text-sm font-semibold text-stone-900">
-                  {comment.author?.full_name ?? 'Removed user'}
-                </span>
-                <span className="text-[11px] text-stone-500">
-                  {formatRelativeTime(comment.created_at)}
-                </span>
-                {!isReadOnly && (isManagerOrAdmin || comment.author?.id === user?.id) && (
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(comment.id)}
-                    className="ml-auto text-[11px] font-semibold text-stone-500 hover:text-rose-700"
-                    aria-label={`Delete comment by ${comment.author?.full_name ?? 'removed user'}`}
-                  >
-                    Delete
-                  </button>
-                )}
-              </div>
-              <p className="mt-0.5 text-sm break-words whitespace-pre-wrap text-stone-700">
-                <CommentBody body={comment.body} users={users} />
-              </p>
-            </div>
-          </li>
-        ))}
+        {topLevel.map((comment) => {
+          const replies = comments?.filter((reply) => reply.parent_id === comment.id) ?? []
+          const isReplyingHere =
+            replyingTo !== null &&
+            (replyingTo.id === comment.id || replyingTo.parent_id === comment.id)
+          // Everyone in a thread is on one level, so name the person when answering a reply.
+          const replyAuthor = replyingTo?.parent_id ? replyingTo.author : null
+          return (
+            <li key={comment.id}>
+              {renderComment(comment)}
+              {(replies.length > 0 || isReplyingHere) && (
+                <div className="mt-3 ml-3.5 border-l-2 border-stone-100 pl-5">
+                  <ul className="space-y-3">
+                    {replies.map((reply) => (
+                      <li key={reply.id}>{renderComment(reply)}</li>
+                    ))}
+                  </ul>
+                  {isReplyingHere && !isReadOnly && (
+                    <CommentForm
+                      key={replyingTo.id}
+                      users={users}
+                      label={`Reply to ${replyingTo.author?.full_name ?? 'removed user'}`}
+                      placeholder="Write a reply."
+                      submitLabel="Post reply"
+                      initialBody={replyAuthor ? `@${replyAuthor.full_name} ` : ''}
+                      isSaving={isSaving}
+                      onSubmit={async (body) => {
+                        await onAdd({ body, parent_id: replyingTo.id })
+                        setReplyingTo(null)
+                      }}
+                      onCancel={() => setReplyingTo(null)}
+                    />
+                  )}
+                </div>
+              )}
+            </li>
+          )
+        })}
       </ul>
 
       {!isReadOnly && (
-        <form onSubmit={handleSubmit} className="mt-4 space-y-2">
-          <MentionTextarea
-            value={body}
-            onChange={setBody}
-            users={users}
-            label="Add a comment"
-            placeholder="Write a comment. Type @ to mention someone."
-          />
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={!body.trim() || isSaving}
-              className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              {isSaving ? 'Posting...' : 'Post comment'}
-            </button>
-          </div>
-        </form>
+        <CommentForm
+          users={users}
+          label="Add a comment"
+          placeholder="Write a comment. Type @ to mention someone."
+          submitLabel="Post comment"
+          isSaving={isSaving}
+          onSubmit={(body) => onAdd({ body, parent_id: null })}
+        />
       )}
     </section>
   )

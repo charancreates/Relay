@@ -263,6 +263,7 @@ export type NotificationType =
   | 'mentioned'
   | 'issue_raised'
   | 'issue_assigned'
+  | 'comment_reply'
 
 export interface AppNotification {
   id: number
@@ -276,9 +277,16 @@ export interface AppNotification {
   created_at: string
 }
 
+export interface CommentCreatePayload {
+  body: string
+  parent_id: number | null
+}
+
 export interface Comment {
   id: number
+  parent_id: number | null
   body: string
+  is_deleted: boolean
   author: UserSummary | null
   created_at: string
 }
