@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { apiRequest } from '../lib/api'
 import type {
   PaginatedResponse,
@@ -31,12 +37,30 @@ function buildTaskQueryString(filters: TaskFilters): string {
   return str ? `?${str}` : ''
 }
 
-export function useTasks(filters: TaskFilters) {
+/** Refresh everything that shows tasks or task counts for a project. */
+export function invalidateTaskData(
+  queryClient: QueryClient,
+  projectId: number,
+  taskId?: number,
+) {
+  queryClient.invalidateQueries({ queryKey: ['tasks'] })
+  queryClient.invalidateQueries({ queryKey: ['board', projectId] })
+  queryClient.invalidateQueries({ queryKey: ['project', projectId] })
+  queryClient.invalidateQueries({ queryKey: ['projects'] })
+  queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  queryClient.invalidateQueries({ queryKey: ['workload'] })
+  if (taskId !== undefined) {
+    queryClient.invalidateQueries({ queryKey: ['task-activity', taskId] })
+  }
+}
+
+export function useTasks(filters: TaskFilters, enabled = true) {
   return useQuery({
     queryKey: ['tasks', filters],
     queryFn: () =>
       apiRequest<PaginatedResponse<Task>>(`/tasks${buildTaskQueryString(filters)}`),
-    enabled: filters.project_id === undefined || Number.isFinite(filters.project_id),
+    enabled:
+      enabled && (filters.project_id === undefined || Number.isFinite(filters.project_id)),
     placeholderData: keepPreviousData,
   })
 }
@@ -54,13 +78,7 @@ export function useCreateTask(projectId: number) {
   return useMutation({
     mutationFn: (payload: TaskCreatePayload) =>
       apiRequest<Task>('/tasks', { method: 'POST', body: payload }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tasks'] })
-      queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['workload'] })
-    },
+    onSuccess: () => invalidateTaskData(queryClient, projectId),
   })
 }
 
@@ -69,14 +87,8 @@ export function useUpdateTask(projectId: number) {
   return useMutation({
     mutationFn: ({ taskId, payload }: { taskId: number; payload: TaskUpdatePayload }) =>
       apiRequest<Task>(`/tasks/${taskId}`, { method: 'PATCH', body: payload }),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['tasks'] })
-      queryClient.invalidateQueries({ queryKey: ['task-activity', variables.taskId] })
-      queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['workload'] })
-    },
+    onSuccess: (_data, variables) =>
+      invalidateTaskData(queryClient, projectId, variables.taskId),
   })
 }
 
@@ -84,13 +96,7 @@ export function useDeleteTask(projectId: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (taskId: number) => apiRequest<void>(`/tasks/${taskId}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tasks'] })
-      queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['workload'] })
-    },
+    onSuccess: () => invalidateTaskData(queryClient, projectId),
   })
 }
 
@@ -190,6 +196,7 @@ export function useUpdateTaskStatus(projectId: number, onErrorMessage?: (msg: st
       }
 
       queryClient.invalidateQueries({ queryKey: ['task-activity', updatedTask.id] })
+      queryClient.invalidateQueries({ queryKey: ['board', projectId] })
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })

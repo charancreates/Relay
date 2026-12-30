@@ -11,6 +11,7 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.task import (
     TaskActivityResponse,
     TaskCreate,
+    TaskMove,
     TaskResponse,
     TaskStatusUpdate,
     TaskUpdate,
@@ -95,6 +96,16 @@ def update_task_status(
     current_user: User = Depends(get_current_user),
 ) -> Task:
     return TaskService(db).update_task_status(task_id, payload, current_user=current_user)
+
+
+@router.patch("/{task_id}/move", response_model=TaskResponse)
+def move_task(
+    task_id: int,
+    payload: TaskMove,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Task:
+    return TaskService(db).move_task(task_id, payload, current_user=current_user)
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

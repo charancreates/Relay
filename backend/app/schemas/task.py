@@ -39,6 +39,15 @@ class TaskStatusUpdate(BaseModel):
     status: TaskStatus
 
 
+class TaskMove(BaseModel):
+    status: TaskStatus
+    before_task_id: int | None = Field(
+        default=None,
+        ge=1,
+        description="Place the task above this one. Leave empty for the end of the column.",
+    )
+
+
 class TaskResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -46,6 +55,7 @@ class TaskResponse(BaseModel):
     title: str
     description: str | None
     status: TaskStatus
+    position: int
     priority: TaskPriority
     due_date: date | None
     estimated_hours: float | None = None

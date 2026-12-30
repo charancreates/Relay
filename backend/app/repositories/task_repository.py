@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import case, exists, func, or_, select
+from sqlalchemy import Select, case, exists, func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import SortOrder, TaskPriority, TaskSortBy, TaskStatus
@@ -15,6 +15,91 @@ def _escape_like(value: str) -> str:
 class TaskRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    @staticmethod
+    def _filtered(
+        *,
+        organization_id: int,
+        project_id: int | None = None,
+        status: TaskStatus | None = None,
+        priority: TaskPriority | None = None,
+        assignee_id: int | None = None,
+        unassigned: bool = False,
+        search: str | None = None,
+    ) -> Select[tuple[Task]]:
+        stmt = select(Task).where(Task.organization_id == organization_id)
+        if project_id is not None:
+            stmt = stmt.where(Task.project_id == project_id)
+        if status is not None:
+            stmt = stmt.where(Task.status == status)
+        if priority is not None:
+            stmt = stmt.where(Task.priority == priority)
+        if unassigned:
+            stmt = stmt.where(Task.assignee_id.is_(None))
+        elif assignee_id is not None:
+            stmt = stmt.where(Task.assignee_id == assignee_id)
+        if search and search.strip():
+            pattern = f"%{_escape_like(search.strip())}%"
+            stmt = stmt.where(
+                or_(
+                    Task.title.ilike(pattern, escape="\\"),
+                    Task.description.ilike(pattern, escape="\\"),
+                )
+            )
+        return stmt
+
+    def list_board(
+        self,
+        *,
+        organization_id: int,
+        project_id: int,
+        priority: TaskPriority | None = None,
+        assignee_id: int | None = None,
+        unassigned: bool = False,
+        search: str | None = None,
+    ) -> list[Task]:
+        """Every matching task in the project, in saved board order."""
+        stmt = (
+            self._filtered(
+                organization_id=organization_id,
+                project_id=project_id,
+                priority=priority,
+                assignee_id=assignee_id,
+                unassigned=unassigned,
+                search=search,
+            )
+            .options(joinedload(Task.assignee), joinedload(Task.project))
+            .order_by(Task.status, Task.position, Task.id)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def next_position(self, *, project_id: int, status: TaskStatus) -> int:
+        stmt = select(func.coalesce(func.max(Task.position), -1) + 1).where(
+            Task.project_id == project_id, Task.status == status
+        )
+        return int(self.db.scalar(stmt) or 0)
+
+    def list_column_ids(self, *, project_id: int, status: TaskStatus) -> list[int]:
+        stmt = (
+            select(Task.id)
+            .where(Task.project_id == project_id, Task.status == status)
+            .order_by(Task.position, Task.id)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def save_column_order(self, task_ids: list[int]) -> None:
+        """Number the tasks 0, 1, 2... in the given order.
+
+        Reordering is not an edit of the task, so `updated_at` is kept.
+        """
+        order = {task_id: index for index, task_id in enumerate(task_ids)}
+        self.db.execute(
+            update(Task)
+            .where(Task.id.in_(task_ids))
+            .values(position=case(order, value=Task.id), updated_at=Task.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        self.db.expire_all()
 
     def list_tasks(
         self,
@@ -31,28 +116,15 @@ class TaskRepository:
         limit: int = 100,
         offset: int = 0,
     ) -> tuple[list[Task], int]:
-        base_stmt = select(Task).where(Task.organization_id == organization_id)
-
-        if project_id is not None:
-            base_stmt = base_stmt.where(Task.project_id == project_id)
-        if status is not None:
-            base_stmt = base_stmt.where(Task.status == status)
-        if priority is not None:
-            base_stmt = base_stmt.where(Task.priority == priority)
-        if unassigned:
-            base_stmt = base_stmt.where(Task.assignee_id.is_(None))
-        elif assignee_id is not None:
-            base_stmt = base_stmt.where(Task.assignee_id == assignee_id)
-        if search:
-            trimmed = search.strip()
-            if trimmed:
-                pattern = f"%{_escape_like(trimmed)}%"
-                base_stmt = base_stmt.where(
-                    or_(
-                        Task.title.ilike(pattern, escape="\\"),
-                        Task.description.ilike(pattern, escape="\\"),
-                    )
-                )
+        base_stmt = self._filtered(
+            organization_id=organization_id,
+            project_id=project_id,
+            status=status,
+            priority=priority,
+            assignee_id=assignee_id,
+            unassigned=unassigned,
+            search=search,
+        )
 
         count_stmt = select(func.count()).select_from(base_stmt.subquery())
         total = int(self.db.scalar(count_stmt) or 0)
@@ -139,6 +211,7 @@ class TaskRepository:
             title=title,
             description=description,
             status=status,
+            position=self.next_position(project_id=project_id, status=status),
             priority=priority,
             due_date=due_date,
             estimated_hours=estimated_hours,

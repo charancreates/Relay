@@ -1,6 +1,6 @@
 export type UserRole = 'admin' | 'manager' | 'employee'
 export type ProjectStatus = 'active' | 'completed' | 'archived'
-export type TaskStatus = 'todo' | 'in_progress' | 'done'
+export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 export type TaskSortBy = 'created_at' | 'priority' | 'due_date' | 'estimated_hours'
 export type TaskActivityAction =
@@ -87,6 +87,7 @@ export interface Task {
   title: string
   description: string | null
   status: TaskStatus
+  position: number
   priority: TaskPriority
   due_date: string | null
   estimated_hours: number | null
@@ -142,6 +143,12 @@ export interface TaskFilters {
   offset?: number
 }
 
+export interface BoardFilters {
+  priority?: TaskPriority | ''
+  assignee_id?: number | 'unassigned' | ''
+  search?: string
+}
+
 export interface Project {
   id: number
   name: string
@@ -188,6 +195,7 @@ export interface EmployeeTaskCount {
   total_tasks: number
   todo: number
   in_progress: number
+  review: number
   done: number
 }
 
@@ -225,6 +233,7 @@ export interface WorkloadMember {
   is_active: boolean
   todo: number
   in_progress: number
+  review: number
   done: number
   active_tasks: number
   overdue_tasks: number

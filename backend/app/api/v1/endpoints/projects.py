@@ -3,13 +3,16 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_admin, require_manager_or_admin
 from app.db.session import get_db
-from app.models.enums import ProjectStatus
+from app.models.enums import ProjectStatus, TaskPriority
+from app.models.task import Task
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.schemas.project_member import ProjectMemberCreate, ProjectMemberResponse
+from app.schemas.task import TaskResponse
 from app.services.project_member_service import ProjectMemberService
 from app.services.project_service import ProjectService
+from app.services.task_service import TaskService
 
 router = APIRouter()
 
@@ -99,6 +102,26 @@ def delete_project(
         organization_id=current_user.organization_id,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{project_id}/board", response_model=list[TaskResponse])
+def get_project_board(
+    project_id: int,
+    priority_filter: TaskPriority | None = Query(default=None, alias="priority"),
+    assignee_id: int | None = Query(default=None, ge=1),
+    unassigned: bool = Query(default=False),
+    search: str | None = Query(default=None, max_length=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[Task]:
+    return TaskService(db).list_board(
+        project_id,
+        organization_id=current_user.organization_id,
+        priority_filter=priority_filter,
+        assignee_id=assignee_id,
+        unassigned=unassigned,
+        search=search,
+    )
 
 
 @router.get("/{project_id}/members", response_model=list[ProjectMemberResponse])

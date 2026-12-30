@@ -27,7 +27,7 @@ from app.repositories.task_activity_repository import TaskActivityRepository
 from app.repositories.task_repository import TaskRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
-from app.schemas.task import TaskCreate, TaskResponse, TaskStatusUpdate, TaskUpdate
+from app.schemas.task import TaskCreate, TaskMove, TaskResponse, TaskStatusUpdate, TaskUpdate
 
 
 def _to_decimal_hours(value: float | None) -> Decimal | None:
@@ -134,6 +134,29 @@ class TaskService:
             offset=offset,
         )
 
+    def list_board(
+        self,
+        project_id: int,
+        *,
+        organization_id: int,
+        priority_filter: TaskPriority | None = None,
+        assignee_id: int | None = None,
+        unassigned: bool = False,
+        search: str | None = None,
+    ) -> list[Task]:
+        if self.projects.get_by_id(project_id, organization_id) is None:
+            raise NotFoundError("Project not found")
+        if unassigned and assignee_id is not None:
+            raise ValidationError("Cannot combine 'assignee_id' with 'unassigned=true'")
+        return self.tasks.list_board(
+            organization_id=organization_id,
+            project_id=project_id,
+            priority=priority_filter,
+            assignee_id=assignee_id,
+            unassigned=unassigned,
+            search=search,
+        )
+
     def get_task(self, task_id: int, *, organization_id: int) -> Task:
         return self._get_or_404(task_id, organization_id)
 
@@ -209,6 +232,10 @@ class TaskService:
             next_assignee_name = next_assignee.full_name if next_assignee else None
 
         before = {field: getattr(task, field) for field in changes}
+        if "status" in changes and changes["status"] != task.status:
+            changes["position"] = self.tasks.next_position(
+                project_id=task.project_id, status=changes["status"]
+            )
 
         with transaction(self.db):
             self.tasks.update(task, changes)
@@ -218,8 +245,8 @@ class TaskService:
                     user_id=changes["assignee_id"],
                     organization_id=org_id,
                 )
-            for field, new_val in changes.items():
-                old_val = before[field]
+            for field, old_val in before.items():
+                new_val = changes[field]
                 if old_val == new_val:
                     continue
                 if field == "status":
@@ -268,32 +295,69 @@ class TaskService:
         current_user: User,
     ) -> Task:
         org_id = current_user.organization_id
-        task = self._get_or_404(task_id, org_id)
-
-        if current_user.role == UserRole.EMPLOYEE and task.assignee_id != current_user.id:
-            raise ForbiddenError(
-                "Employees can only update status for their own assigned tasks"
-            )
-
-        self._ensure_project_not_archived(task)
-
+        task = self._get_movable_or_403(task_id, current_user)
         if task.status == payload.status:
             return task
 
-        old_status = task.status
         with transaction(self.db):
-            self.tasks.update(task, {"status": payload.status})
-            self.activities.record(
-                task_id=task.id,
-                organization_id=org_id,
-                actor_id=current_user.id,
-                action=TaskActivityAction.STATUS_CHANGED,
-                field_name="status",
-                old_value=old_status.value,
-                new_value=payload.status.value,
-            )
+            self._change_status(task, payload.status, current_user)
 
         return self._get_or_404(task_id, org_id)
+
+    def move_task(self, task_id: int, payload: TaskMove, *, current_user: User) -> Task:
+        """Put a task at a chosen place in a board column, changing its status if needed."""
+        org_id = current_user.organization_id
+        task = self._get_movable_or_403(task_id, current_user)
+        if payload.before_task_id == task.id:
+            raise ValidationError("A task cannot be placed before itself")
+
+        with transaction(self.db):
+            self.projects.lock(task.project_id, org_id)
+            if task.status != payload.status:
+                self._change_status(task, payload.status, current_user)
+
+            column = self.tasks.list_column_ids(
+                project_id=task.project_id, status=payload.status
+            )
+            column.remove(task.id)
+            if payload.before_task_id is None:
+                column.append(task.id)
+            elif payload.before_task_id in column:
+                column.insert(column.index(payload.before_task_id), task.id)
+            else:
+                raise ConflictError("The board has changed. Refresh and try again")
+            self.tasks.save_column_order(column)
+
+        return self._get_or_404(task_id, org_id)
+
+    def _get_movable_or_403(self, task_id: int, current_user: User) -> Task:
+        task = self._get_or_404(task_id, current_user.organization_id)
+        if current_user.role == UserRole.EMPLOYEE and task.assignee_id != current_user.id:
+            raise ForbiddenError("Employees can only move their own assigned tasks")
+        self._ensure_project_not_archived(task)
+        return task
+
+    def _change_status(self, task: Task, status: TaskStatus, current_user: User) -> None:
+        """Move a task to the end of another column and log it. Runs inside a transaction."""
+        old_status = task.status
+        self.tasks.update(
+            task,
+            {
+                "status": status,
+                "position": self.tasks.next_position(
+                    project_id=task.project_id, status=status
+                ),
+            },
+        )
+        self.activities.record(
+            task_id=task.id,
+            organization_id=task.organization_id,
+            actor_id=current_user.id,
+            action=TaskActivityAction.STATUS_CHANGED,
+            field_name="status",
+            old_value=old_status.value,
+            new_value=status.value,
+        )
 
     def delete_task(self, task_id: int, *, organization_id: int) -> None:
         task = self._get_editable_or_404(task_id, organization_id)
