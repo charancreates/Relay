@@ -1,55 +1,50 @@
-# How this project was built
+# Git evidence
 
-This page shows how changes were made, checked and added to Relay. No coding knowledge is needed. The technical proof is under each **Details for developers** line.
+## 1. Create and switch branches
 
-## 1. Every change follows the same steps
+Every feature was built on its own branch, started from `develop`.
 
-![Five steps: a separate copy, a request, three automatic checks, the shared version, and later a release](how-changes-travel.png)
+```bash
+git switch develop
+git switch -c feature/attachments
+```
 
-<details>
-<summary>Details for developers</summary>
+![All branches](1-branches.png)
 
-- Each change has its own branch from `develop` and is merged back through a pull request.
-- `main` and `develop` are protected, for admins too: a pull request and three passing checks are required, and force pushes and deletion are off.
-- The checks are backend tests, database migrations and the frontend build. [See all check runs](https://github.com/charancreates/Relay/actions).
-- The project has one developer, so no approval is required.
+## 2. Merge changes from the development branch
 
-</details>
+`develop` changed while file uploads were being built, so it was merged into `feature/attachments`. See the commit "Merge develop into feature/attachments".
 
-## 2. What was built
+```bash
+git switch feature/attachments
+git merge origin/develop
+```
 
-![The 20 finished requests in order, from automatic checks to clickable images](what-was-built.png)
+![Merge commit in pull request 9](2-merge.png)
 
-This is the same list on GitHub. The green **3/3** beside each one means it passed all three checks.
+## 3. Resolve a merge conflict
 
-![GitHub's list of 20 merged pull requests, each with 3 of 3 checks passed](pull-requests.png)
+Issues and file uploads both added a line in the same place, so that merge stopped with a conflict. The app needs both features, so both lines were kept and the conflict markers were removed.
 
-[Open the list on GitHub](https://github.com/charancreates/Relay/pulls?q=is%3Apr+is%3Amerged)
+```bash
+git add backend/app/api/v1/router.py
+git commit
+```
 
-## 3. Two changes collided, and both were kept
+![The conflict and how it was resolved](3-conflict.png)
 
-![Issues and file uploads edited the same place, and both were kept](two-changes-collided.png)
+## 4. Revert an incorrect commit safely
 
-<details>
-<summary>Details for developers</summary>
+A commit said files can be up to 25 MB, but the limit is 10 MB. It was a deliberate mistake, made for practice. `git revert` undid it with a new commit, so the history was not rewritten.
 
-- `feature/issues` and `feature/attachments` both started from commit `37f70e3`. Issues was merged first.
-- Merging `develop` into attachments ([`aaaf76c`](https://github.com/charancreates/Relay/commit/aaaf76c)) conflicted in five files. In `backend/app/api/v1/router.py`, each branch had added its own router line, and both lines were kept.
-- Git could not see a second problem: both branches had added a database migration after the same one. A merge migration, `e5c7a1f93b26`, joins them ([`ff58243`](https://github.com/charancreates/Relay/commit/ff58243)).
-- The full story is in [pull request #9](https://github.com/charancreates/Relay/pull/9):
+```bash
+git revert a2b214d
+```
 
-![Pull request 9, which explains the conflict](conflict-pull-request.png)
+![The revert commit](4-revert.png)
 
-</details>
+## 5. Cherry-pick a commit
 
-## 4. A mistake was undone safely
+Cherry-pick copies one commit to another branch. It is useful when `main` needs one urgent fix but the rest of `develop` is not ready to release.
 
-![The limit goes from 10 MB, to a wrong 25 MB, and back to 10 MB](undoing-a-mistake.png)
-
-<details>
-<summary>Details for developers</summary>
-
-- [`a2b214d`](https://github.com/charancreates/Relay/commit/a2b214d) is the deliberate mistake, and [`05d013e`](https://github.com/charancreates/Relay/commit/05d013e) undoes it with `git revert`. See [pull request #10](https://github.com/charancreates/Relay/pull/10).
-- Revert adds a new commit and keeps the history, so it is safe on shared branches.
-
-</details>
+Not done yet. The screenshot will be added here.
