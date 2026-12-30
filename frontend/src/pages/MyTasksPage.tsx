@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  Eye,
   Inbox,
   Search,
 } from 'lucide-react'
@@ -77,17 +78,27 @@ export function MyTasksPage() {
   const counts = useMemo(() => {
     let todo = 0
     let inProgress = 0
+    let review = 0
     let done = 0
     let overdue = 0
     let remainingHours = 0
     for (const t of allMyTasks) {
       if (t.status === 'todo') todo += 1
       else if (t.status === 'in_progress') inProgress += 1
+      else if (t.status === 'review') review += 1
       else done += 1
       if (isTaskOverdue(t)) overdue += 1
       if (t.status !== 'done' && t.estimated_hours) remainingHours += t.estimated_hours
     }
-    return { todo, inProgress, done, overdue, active: todo + inProgress, remainingHours }
+    return {
+      todo,
+      inProgress,
+      review,
+      done,
+      overdue,
+      active: todo + inProgress + review,
+      remainingHours,
+    }
   }, [allMyTasks])
 
   const visibleTasks = useMemo(() => {
@@ -131,10 +142,10 @@ export function MyTasksPage() {
       </div>
 
       {/* Personal summary cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
           {
-            label: 'Todo',
+            label: 'To Do',
             value: counts.todo,
             icon: Circle,
             iconBg: 'bg-stone-100 text-stone-600',
@@ -146,6 +157,13 @@ export function MyTasksPage() {
             icon: Clock,
             iconBg: 'bg-amber-50 text-amber-700',
             targetTab: 'in_progress' as TabFilter,
+          },
+          {
+            label: 'Review',
+            value: counts.review,
+            icon: Eye,
+            iconBg: 'bg-violet-50 text-violet-700',
+            targetTab: 'review' as TabFilter,
           },
           {
             label: 'Completed',
@@ -187,8 +205,9 @@ export function MyTasksPage() {
           {(
             [
               { key: 'active', label: `Active (${counts.active})` },
-              { key: 'todo', label: `Todo (${counts.todo})` },
+              { key: 'todo', label: `To Do (${counts.todo})` },
               { key: 'in_progress', label: `In Progress (${counts.inProgress})` },
+              { key: 'review', label: `Review (${counts.review})` },
               { key: 'done', label: `Completed (${counts.done})` },
               { key: 'all', label: `All (${allMyTasks.length})` },
             ] as Array<{ key: TabFilter; label: string }>
@@ -323,6 +342,8 @@ export function MyTasksPage() {
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                         : task.status === 'in_progress'
                           ? 'border-amber-300/80 bg-amber-50 text-amber-800'
+                          : task.status === 'review'
+                            ? 'border-violet-200 bg-violet-50 text-violet-800'
                           : 'border-stone-200 bg-white text-stone-700'
                     }`}
                   >

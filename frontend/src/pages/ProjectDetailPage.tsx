@@ -27,6 +27,7 @@ import { TaskDetailDrawer } from '../components/TaskDetailDrawer'
 import { TaskFormModal } from '../components/TaskFormModal'
 import { TaskTable } from '../components/TaskTable'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useMoveTask, useProjectBoard } from '../hooks/useProjectBoard'
 import { useProjectMembers } from '../hooks/useProjectMembers'
 import {
   useDeleteProject,
@@ -53,7 +54,7 @@ import {
   TASK_STATUSES,
 } from '../lib/format'
 import { useToast } from '../lib/toast'
-import type { Task, TaskFilters, TaskPriority, TaskStatus } from '../types/api'
+import type { BoardFilters, Task, TaskFilters, TaskPriority, TaskStatus } from '../types/api'
 
 type ViewMode = 'table' | 'kanban'
 type SortOption =
@@ -89,6 +90,7 @@ export function ProjectDetailPage() {
 
   // Initialize controls from URL query params so refreshes and shared links preserve state.
   const viewMode = (searchParams.get('view') === 'table' ? 'table' : 'kanban') as ViewMode
+  const isKanban = viewMode === 'kanban'
   const statusFilter = (
     TASK_STATUSES.includes(searchParams.get('status') as TaskStatus)
       ? (searchParams.get('status') as TaskStatus)
@@ -190,14 +192,24 @@ export function ProjectDetailPage() {
   } = useProjectDetail(projectId)
   const {
     data: tasksData,
-    isLoading: tasksLoading,
-    isFetching: tasksFetching,
-    isPlaceholderData: tasksIsPlaceholder,
-  } = useTasks(filters)
+    isLoading: tableLoading,
+    isPlaceholderData: tableIsPlaceholder,
+  } = useTasks(filters, !isKanban)
+  const boardFilters = useMemo<BoardFilters>(
+    () => ({
+      priority: priorityFilter,
+      assignee_id: assigneeFilter,
+      search: debouncedSearch.trim() || undefined,
+    }),
+    [priorityFilter, assigneeFilter, debouncedSearch],
+  )
+  const board = useProjectBoard(projectId, boardFilters, isKanban)
   const { data: members } = useProjectMembers(projectId)
   const { data: usersData } = useUsers({ activeOnly: true })
   const users = usersData?.items ?? []
-  const tasks = tasksData?.items ?? []
+  const tasks = (isKanban ? board.data : tasksData?.items) ?? []
+  const tasksLoading = isKanban ? board.isLoading : tableLoading
+  const tasksArePlaceholder = isKanban ? board.isPlaceholderData : tableIsPlaceholder
   const totalTasks = tasksData?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(totalTasks / PAGE_SIZE))
 
@@ -211,6 +223,7 @@ export function ProjectDetailPage() {
   const updateTask = useUpdateTask(projectId)
   const deleteTask = useDeleteTask(projectId)
   const updateTaskStatus = useUpdateTaskStatus(projectId, (msg) => showToast(msg, 'error'))
+  const moveTask = useMoveTask(projectId, (msg) => showToast(msg, 'error'))
 
   const openCreateTask = (status: TaskStatus = 'todo') => {
     setEditingTask(null)
@@ -225,7 +238,8 @@ export function ProjectDetailPage() {
   }
 
   const handleStatusChange = (taskId: number, status: TaskStatus) => {
-    updateTaskStatus.mutate({ taskId, status })
+    if (isKanban) moveTask.mutate({ taskId, status, beforeTaskId: null })
+    else updateTaskStatus.mutate({ taskId, status })
   }
 
   const handleSetArchived = async (archived: boolean) => {
@@ -320,9 +334,11 @@ export function ProjectDetailPage() {
                 <span className="text-stone-800">{project.owner?.full_name ?? 'Unassigned'}</span>
               </span>
               <span className="text-stone-300">•</span>
-              <span>Todo: {project.status_counts.todo ?? 0}</span>
-              <span>In Progress: {project.status_counts.in_progress ?? 0}</span>
-              <span>Completed: {project.status_counts.done ?? 0}</span>
+              {TASK_STATUSES.map((status) => (
+                <span key={status}>
+                  {TASK_STATUS_LABELS[status]}: {project.status_counts[status]}
+                </span>
+              ))}
               {project.total_estimated_hours > 0 && (
                 <>
                   <span className="text-stone-300">•</span>
@@ -515,6 +531,7 @@ export function ProjectDetailPage() {
 
           <select
             aria-label="Sort tasks"
+            hidden={isKanban}
             value={sortOption}
             onChange={(e) => updateParam({ sort: e.target.value, page: null })}
             className="rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-[13px] text-stone-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
@@ -583,7 +600,7 @@ export function ProjectDetailPage() {
 
         {/* Subtle bar ONLY when switching search/filter/sort — never during Kanban drag */}
         <div className="h-0.5 w-full overflow-hidden rounded-full bg-transparent">
-          {tasksFetching && tasksIsPlaceholder && (
+          {tasksArePlaceholder && (
             <div className="h-full w-full animate-pulse rounded-full bg-orange-500/65" />
           )}
         </div>
@@ -591,8 +608,8 @@ export function ProjectDetailPage() {
 
       {/* Tasks area */}
       {tasksLoading ? (
-        <div className="grid animate-pulse grid-cols-1 gap-4 md:grid-cols-3">
-          {[0, 1, 2].map((i) => (
+        <div className="grid animate-pulse grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-80 rounded-2xl border border-stone-200/80 bg-stone-100/70" />
           ))}
         </div>
@@ -622,13 +639,15 @@ export function ProjectDetailPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {viewMode === 'kanban' ? (
+          {isKanban ? (
             <KanbanBoard
               tasks={tasks}
               canManageTasks={canEdit}
               currentUserId={user?.id ?? -1}
               activeStatusFilter={statusFilter}
-              onStatusChange={handleStatusChange}
+              onMove={(taskId, status, beforeTaskId) =>
+                moveTask.mutate({ taskId, status, beforeTaskId })
+              }
               onSelect={(task) => setSelectedTaskId(task.id)}
               onEdit={openEditTask}
               onDelete={setDeleteTaskTarget}
@@ -646,7 +665,7 @@ export function ProjectDetailPage() {
             />
           )}
 
-          {totalPages > 1 && (
+          {!isKanban && totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-stone-200/80 pt-3">
               <p className="text-xs text-stone-500">
                 Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalTasks)} of{' '}
