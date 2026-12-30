@@ -1,0 +1,68 @@
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.db.uow import transaction
+from app.models.enums import NotificationType, UserRole
+from app.models.task import Task
+from app.models.task_comment import TaskComment
+from app.models.user import User
+from app.repositories.task_comment_repository import TaskCommentRepository
+from app.repositories.task_repository import TaskRepository
+from app.repositories.user_repository import UserRepository
+from app.services.mentions import find_mentioned_user_ids
+from app.services.notification_service import NotificationService
+
+
+class TaskCommentService:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+        self.comments = TaskCommentRepository(db)
+        self.tasks = TaskRepository(db)
+        self.users = UserRepository(db)
+        self.notifications = NotificationService(db)
+
+    def _get_task(self, task_id: int, organization_id: int, *, editable: bool = False) -> Task:
+        task = self.tasks.get_by_id(task_id, organization_id)
+        if task is None:
+            raise NotFoundError("Task not found")
+        if editable and task.project_is_archived:
+            raise ConflictError("Tasks in an archived project are read-only")
+        return task
+
+    def list_comments(self, task_id: int, *, organization_id: int) -> list[TaskComment]:
+        self._get_task(task_id, organization_id)
+        return self.comments.list_for_task(task_id, organization_id)
+
+    def add_comment(self, task_id: int, body: str, *, current_user: User) -> TaskComment:
+        org_id = current_user.organization_id
+        task = self._get_task(task_id, org_id, editable=True)
+        mentioned = (
+            find_mentioned_user_ids(body, self.users.list_active(org_id)) if "@" in body else set()
+        )
+        with transaction(self.db):
+            comment = self.comments.create(
+                task_id=task_id,
+                organization_id=org_id,
+                author_id=current_user.id,
+                body=body,
+            )
+            self.notifications.notify(
+                mentioned,
+                actor=current_user,
+                type=NotificationType.MENTIONED,
+                message=f'{current_user.full_name} mentioned you in a comment on "{task.title}"',
+                project_id=task.project_id,
+                task_id=task.id,
+            )
+        return comment
+
+    def delete_comment(self, task_id: int, comment_id: int, *, current_user: User) -> None:
+        org_id = current_user.organization_id
+        self._get_task(task_id, org_id, editable=True)
+        comment = self.comments.get(comment_id, task_id=task_id, organization_id=org_id)
+        if comment is None:
+            raise NotFoundError("Comment not found")
+        if current_user.role == UserRole.EMPLOYEE and comment.author_id != current_user.id:
+            raise ForbiddenError("Employees can only delete their own comments")
+        with transaction(self.db):
+            self.comments.delete(comment)
