@@ -64,7 +64,7 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [ ] feature/issues: assignee, severity, status, reopening, optional task link, comments, activity history, and notifications.
 
-[ ] feature/attachments: image and PDF upload, preview, download and delete for projects and tasks.
+[x] feature/attachments: image and PDF upload, preview, download and delete for projects and tasks.
 
 [ ] docs/api-documentation: README, permissions table and database diagram.
 

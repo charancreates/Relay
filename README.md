@@ -13,6 +13,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`To Do`, `In Progress`, `Review`, `Completed`), drag-and-drop Kanban board with saved card positions (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
 - **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`.
+- **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Images can be previewed, and everyone in the organization can download. The server checks the real content of each file and stores it under a random name.
 - **Notifications:** Unread count in the sidebar (refreshed every 30 seconds), full history, and mark one or all as read. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people are told too. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
@@ -105,6 +106,7 @@ docker compose -f docker-compose.prod.yml exec api python -m app.db.seed
 
 - Runs `alembic upgrade head` automatically before starting Uvicorn as a non-root user.
 - Demo data is **not** seeded automatically on production startup (by design) — either sign up at `/register` or run the seed command above.
+- Uploaded files are kept in the `uploads` volume, so they survive rebuilds. Back it up together with the database.
 - Builds the React SPA into Nginx with gzip compression, basic security headers, SPA fallback, and `/api/` reverse proxy.
 - Both `backend/.dockerignore` and `frontend/.dockerignore` exclude local `.venv/`, `node_modules/`, `dist/`, caches, and `.env*` files so Linux builds stay fast and native binaries aren't overwritten.
 
@@ -146,6 +148,9 @@ frontend/src/
 | Add / remove project members | No (`403`) | Yes | Yes |
 | Archive / restore projects | No (`403`) | Yes | Yes |
 | Comment on tasks, delete own comments | Yes | Yes | Yes |
+| View and download files | Yes | Yes | Yes |
+| Upload files | Project members | Yes | Yes |
+| Delete a file | Uploader | Yes | Yes |
 | Delete other people's comments | No (`403`) | Yes | Yes |
 | Delete projects | No (`403`) | No (`403`) | Yes |
 | Add Employee member | No (`403`) | Yes | Yes |
@@ -155,6 +160,7 @@ frontend/src/
 Archiving deletes nothing. While a project is archived:
 - It is hidden from the main project list, the dashboard and the workload page, and appears under **Projects → View archived** with who archived it and when.
 - **Existing tasks stay visible but are read-only.** They cannot be edited, moved, reassigned or deleted, and no new tasks can be created (`409 Conflict`).
+- Files can still be downloaded, but not uploaded or deleted.
 - Project details and members are read-only too. An Admin can still delete the project.
 
 Restoring a project makes it Active again and its tasks editable. Projects archived before this feature existed use their last update as the archive date, with no person recorded.
@@ -179,6 +185,9 @@ erDiagram
     TASKS ||--o{ TASK_COMMENTS : has
     USERS ||--o{ TASK_COMMENTS : writes
     USERS ||--o{ TASK_ACTIVITIES : acts_optional
+    PROJECTS ||--o{ ATTACHMENTS : has
+    TASKS |o--o{ ATTACHMENTS : has_optional
+    USERS |o--o{ ATTACHMENTS : uploads
 
     ORGANIZATIONS {
         int id PK
@@ -214,6 +223,18 @@ erDiagram
         enum status "todo|in_progress|done"
         enum priority "low|medium|high|urgent"
         date due_date
+    }
+    ATTACHMENTS {
+        int id PK
+        int organization_id FK
+        int project_id FK "CASCADE"
+        int task_id FK "CASCADE, empty for project files"
+        int uploaded_by_id FK "SET NULL"
+        string file_name
+        string content_type
+        int size_bytes
+        string storage_key UK "name on disk"
+        timestamptz created_at
     }
     TASK_ACTIVITIES {
         int id PK
@@ -269,6 +290,10 @@ erDiagram
 | `POST` | `/tasks/{id}/comments` | Any | Add a comment. `@Full Name` notifies that person |
 | `DELETE` | `/tasks/{id}/comments/{comment_id}` | Author / Manager / Admin | Delete a comment |
 | `DELETE` | `/tasks/{id}` | Manager / Admin | Delete task |
+| `GET` | `/attachments` | Any | Files of one project or task (`project_id` or `task_id`) |
+| `POST` | `/attachments` | Project member / Manager / Admin | Upload a file (multipart form: `file` and `project_id` or `task_id`) |
+| `GET` | `/attachments/{id}/file` | Any | Download a file |
+| `DELETE` | `/attachments/{id}` | Uploader / Manager / Admin | Delete a file |
 
 ---
 
