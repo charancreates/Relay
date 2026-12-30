@@ -51,3 +51,10 @@ class TaskActivityRepository:
             .limit(limit)
         )
         return list(self.db.scalars(stmt).all())
+
+    def get_creator_id(self, task_id: int) -> int | None:
+        stmt = select(TaskActivity.actor_id).where(
+            TaskActivity.task_id == task_id,
+            TaskActivity.action == TaskActivityAction.CREATED,
+        )
+        return self.db.scalar(stmt.limit(1))
