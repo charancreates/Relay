@@ -2,14 +2,13 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.db.uow import transaction
-from app.models.enums import NotificationType, UserRole
+from app.models.enums import UserRole
 from app.models.task import Task
 from app.models.task_comment import TaskComment
 from app.models.user import User
 from app.repositories.task_comment_repository import TaskCommentRepository
 from app.repositories.task_repository import TaskRepository
-from app.repositories.user_repository import UserRepository
-from app.services.mentions import find_mentioned_user_ids
+from app.schemas.comment import CommentCreate
 from app.services.notification_service import NotificationService
 
 
@@ -18,7 +17,6 @@ class TaskCommentService:
         self.db = db
         self.comments = TaskCommentRepository(db)
         self.tasks = TaskRepository(db)
-        self.users = UserRepository(db)
         self.notifications = NotificationService(db)
 
     def _get_task(self, task_id: int, organization_id: int, *, editable: bool = False) -> Task:
@@ -33,35 +31,45 @@ class TaskCommentService:
         self._get_task(task_id, organization_id)
         return self.comments.list_for_task(task_id, organization_id)
 
-    def add_comment(self, task_id: int, body: str, *, current_user: User) -> TaskComment:
+    def add_comment(
+        self, task_id: int, payload: CommentCreate, *, current_user: User
+    ) -> TaskComment:
         org_id = current_user.organization_id
         task = self._get_task(task_id, org_id, editable=True)
-        mentioned = (
-            find_mentioned_user_ids(body, self.users.list_active(org_id)) if "@" in body else set()
+        answered = (
+            self._get_comment(payload.parent_id, task_id, org_id) if payload.parent_id else None
         )
         with transaction(self.db):
             comment = self.comments.create(
                 task_id=task_id,
                 organization_id=org_id,
                 author_id=current_user.id,
-                body=body,
+                body=payload.body,
+                # Answering a reply adds to the same thread.
+                parent_id=(answered.parent_id or answered.id) if answered else None,
             )
-            self.notifications.notify(
-                mentioned,
+            self.notifications.comment_added(
+                payload.body,
                 actor=current_user,
-                type=NotificationType.MENTIONED,
-                message=f'{current_user.full_name} mentioned you in a comment on "{task.title}"',
+                reply_to_id=answered.author_id if answered else None,
+                subject=f'"{task.title}"',
                 project_id=task.project_id,
                 task_id=task.id,
             )
         return comment
 
+    def _get_comment(self, comment_id: int, task_id: int, organization_id: int) -> TaskComment:
+        comment = self.comments.get(
+            comment_id, task_id=task_id, organization_id=organization_id
+        )
+        if comment is None:
+            raise NotFoundError("Comment not found")
+        return comment
+
     def delete_comment(self, task_id: int, comment_id: int, *, current_user: User) -> None:
         org_id = current_user.organization_id
         self._get_task(task_id, org_id, editable=True)
-        comment = self.comments.get(comment_id, task_id=task_id, organization_id=org_id)
-        if comment is None:
-            raise NotFoundError("Comment not found")
+        comment = self._get_comment(comment_id, task_id, org_id)
         if current_user.role == UserRole.EMPLOYEE and comment.author_id != current_user.id:
             raise ForbiddenError("Employees can only delete their own comments")
         with transaction(self.db):

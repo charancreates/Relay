@@ -17,10 +17,9 @@ from app.repositories.issue_repository import IssueRepository
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_repository import TaskRepository
-from app.repositories.user_repository import UserRepository
+from app.schemas.comment import CommentCreate
 from app.schemas.common import PaginatedResponse
 from app.schemas.issue import IssueCreate, IssueResponse, IssueUpdate
-from app.services.mentions import find_mentioned_user_ids
 from app.services.notification_service import NotificationService
 
 
@@ -31,7 +30,6 @@ class IssueService:
         self.projects = ProjectRepository(db)
         self.members = ProjectMemberRepository(db)
         self.tasks = TaskRepository(db)
-        self.users = UserRepository(db)
         self.notifications = NotificationService(db)
 
     def _get_or_404(self, issue_id: int, organization_id: int) -> Issue:
@@ -226,34 +224,47 @@ class IssueService:
         self._get_or_404(issue_id, organization_id)
         return self.issues.list_comments(issue_id, organization_id)
 
-    def add_comment(self, issue_id: int, body: str, *, current_user: User) -> IssueComment:
+    def add_comment(
+        self, issue_id: int, payload: CommentCreate, *, current_user: User
+    ) -> IssueComment:
         org_id = current_user.organization_id
         issue = self._get_or_404(issue_id, org_id)
         self._ensure_not_archived(issue)
-        mentioned = (
-            find_mentioned_user_ids(body, self.users.list_active(org_id)) if "@" in body else set()
+        answered = (
+            self._get_comment(payload.parent_id, issue_id, org_id) if payload.parent_id else None
         )
         with transaction(self.db):
-            comment = self.issues.add_comment(issue, author_id=current_user.id, body=body)
-            self.notifications.notify(
-                mentioned,
+            comment = self.issues.add_comment(
+                issue,
+                author_id=current_user.id,
+                body=payload.body,
+                # Answering a reply adds to the same thread.
+                parent_id=(answered.parent_id or answered.id) if answered else None,
+            )
+            self.notifications.comment_added(
+                payload.body,
                 actor=current_user,
-                type=NotificationType.MENTIONED,
-                message=f"{current_user.full_name} mentioned you in a comment on the issue "
-                f'"{issue.title}"',
+                reply_to_id=answered.author_id if answered else None,
+                subject=f'the issue "{issue.title}"',
                 project_id=issue.project_id,
                 issue_id=issue.id,
             )
         return comment
 
-    def delete_comment(self, issue_id: int, comment_id: int, *, current_user: User) -> None:
-        org_id = current_user.organization_id
-        self._ensure_not_archived(self._get_or_404(issue_id, org_id))
+    def _get_comment(
+        self, comment_id: int, issue_id: int, organization_id: int
+    ) -> IssueComment:
         comment = self.issues.get_comment(
-            comment_id, issue_id=issue_id, organization_id=org_id
+            comment_id, issue_id=issue_id, organization_id=organization_id
         )
         if comment is None:
             raise NotFoundError("Comment not found")
+        return comment
+
+    def delete_comment(self, issue_id: int, comment_id: int, *, current_user: User) -> None:
+        org_id = current_user.organization_id
+        self._ensure_not_archived(self._get_or_404(issue_id, org_id))
+        comment = self._get_comment(comment_id, issue_id, org_id)
         if current_user.role == UserRole.EMPLOYEE and comment.author_id != current_user.id:
             raise ForbiddenError("Employees can only delete their own comments")
         with transaction(self.db):
