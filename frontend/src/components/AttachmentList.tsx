@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { FileText, Image, Paperclip, Upload } from 'lucide-react'
+import { ExternalLink, FileText, Image, Paperclip, Upload } from 'lucide-react'
 import {
   fetchAttachmentFile,
   useAttachments,
@@ -15,6 +15,7 @@ import type { Attachment } from '../types/api'
 
 const MAX_FILE_MB = 10
 const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,.gif,.webp'
+const isImage = (file: Attachment) => file.content_type.startsWith('image/')
 const actionClass = 'text-xs font-semibold text-stone-600 hover:text-stone-900 disabled:opacity-50'
 
 function ImagePreview({ attachment }: { attachment: Attachment }) {
@@ -38,14 +39,25 @@ function ImagePreview({ attachment }: { attachment: Attachment }) {
     }
   }, [attachment.id])
 
-  if (failed) return <p className="mt-2 text-xs text-rose-700">Could not load the preview.</p>
-  if (!url) return <p className="mt-2 text-xs text-stone-500">Loading preview...</p>
+  if (failed) return <p className="mt-2 text-xs text-rose-700">Could not open the file.</p>
+  if (!url) return <p className="mt-2 text-xs text-stone-500">Opening file...</p>
   return (
-    <img
-      src={url}
-      alt={`Preview of ${attachment.file_name}`}
-      className="mt-2 max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
-    />
+    <div className="mt-2 space-y-1.5">
+      <img
+        src={url}
+        alt={`Preview of ${attachment.file_name}`}
+        className="max-h-80 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
+      />
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 text-xs font-semibold text-orange-800 hover:underline"
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        Open full size in a new tab
+      </a>
+    </div>
   )
 }
 
@@ -89,6 +101,22 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
       showToast(`Uploaded "${file.name}"`)
     } catch (err) {
       showError(err, 'Failed to upload the file')
+    }
+  }
+
+  const handleOpenInTab = async (file: Attachment) => {
+    // Opened before the file is fetched, because browsers block tabs that open later.
+    const tab = window.open('', '_blank')
+    if (!tab) {
+      showToast('Allow pop-ups for this site to view PDFs', 'error')
+      return
+    }
+    try {
+      // The address must keep working while the tab is open, so it is not revoked.
+      tab.location.href = URL.createObjectURL(await fetchAttachmentFile(file.id))
+    } catch (err) {
+      tab.close()
+      showError(err, 'Failed to open the file')
     }
   }
 
@@ -148,8 +176,7 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
 
       <ul className="mt-2 divide-y divide-stone-100">
         {files?.map((file) => {
-          const isImage = file.content_type.startsWith('image/')
-          const Icon = isImage ? Image : FileText
+          const Icon = isImage(file) ? Image : FileText
           return (
             <li key={file.id} className="py-2.5">
               <div className="flex items-start gap-2.5">
@@ -165,17 +192,18 @@ export function AttachmentList({ projectId, taskId, isReadOnly }: AttachmentList
                     {formatRelativeTime(file.created_at)}
                   </p>
                   <div className="mt-1 flex gap-3">
-                    {isImage && (
-                      <button
-                        type="button"
-                        aria-expanded={previewId === file.id}
-                        aria-label={`Preview ${file.file_name}`}
-                        onClick={() => setPreviewId(previewId === file.id ? null : file.id)}
-                        className={actionClass}
-                      >
-                        {previewId === file.id ? 'Hide preview' : 'Preview'}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      aria-expanded={isImage(file) ? previewId === file.id : undefined}
+                      aria-label={`View ${file.file_name}`}
+                      onClick={() => {
+                        if (isImage(file)) setPreviewId(previewId === file.id ? null : file.id)
+                        else handleOpenInTab(file)
+                      }}
+                      className={actionClass}
+                    >
+                      {previewId === file.id ? 'Hide' : 'View'}
+                    </button>
                     <button
                       type="button"
                       aria-label={`Download ${file.file_name}`}
