@@ -65,7 +65,7 @@ interface KanbanBoardProps {
   onSelect: (task: Task) => void
   onEdit: (task: Task) => void
   onDelete: (task: Task) => void
-  onQuickAdd: (status: TaskStatus) => void
+  onQuickAdd?: (status: TaskStatus) => void
 }
 
 function TaskCardContent({
@@ -291,7 +291,7 @@ function KanbanColumn({
   onSelect: (task: Task) => void
   onEdit: (task: Task) => void
   onDelete: (task: Task) => void
-  onQuickAdd: (status: TaskStatus) => void
+  onQuickAdd?: (status: TaskStatus) => void
 }) {
   const { setNodeRef } = useDroppable({ id: status })
   const displayCount = tasks.length + (showDropSlot ? 1 : 0)
@@ -313,7 +313,7 @@ function KanbanColumn({
             {displayCount}
           </span>
         </div>
-        {canManageTasks && (
+        {canManageTasks && onQuickAdd && (
           <button
             type="button"
             onClick={() => onQuickAdd(status)}
