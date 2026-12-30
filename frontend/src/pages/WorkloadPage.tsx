@@ -298,7 +298,7 @@ export function WorkloadPage() {
             <div>
               <h2 className="text-base font-semibold text-stone-900">Active Workload Balance</h2>
               <p className="mt-0.5 text-xs text-stone-500">
-                Open tasks per active team member (Todo + In Progress).
+                Open tasks per active team member (To Do + In Progress + Review).
               </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-medium text-stone-500">
@@ -306,7 +306,10 @@ export function WorkloadPage() {
                 <span className="h-2 w-2 rounded-full bg-amber-400" /> In Progress
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-stone-400" /> Todo
+                <span className="h-2 w-2 rounded-full bg-violet-400" /> Review
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-stone-400" /> To Do
               </span>
             </div>
           </div>
@@ -314,6 +317,7 @@ export function WorkloadPage() {
           <div className="flex-1 space-y-4">
             {members.map((member) => {
               const inProgPct = (member.in_progress / maxActiveTasks) * 100
+              const reviewPct = (member.review / maxActiveTasks) * 100
               const todoPct = (member.todo / maxActiveTasks) * 100
               return (
                 <div key={member.user_id} className="space-y-1.5">
@@ -348,9 +352,14 @@ export function WorkloadPage() {
                           title={`In Progress: ${member.in_progress}`}
                         />
                         <div
+                          style={{ width: `${reviewPct}%` }}
+                          className="bg-violet-400 transition-all duration-300"
+                          title={`Review: ${member.review}`}
+                        />
+                        <div
                           style={{ width: `${todoPct}%` }}
                           className="bg-stone-400 transition-all duration-300"
-                          title={`Todo: ${member.todo}`}
+                          title={`To Do: ${member.todo}`}
                         />
                       </>
                     )}

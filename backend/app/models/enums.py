@@ -16,6 +16,7 @@ class ProjectStatus(str, enum.Enum):
 class TaskStatus(str, enum.Enum):
     TODO = "todo"
     IN_PROGRESS = "in_progress"
+    REVIEW = "review"
     DONE = "done"
 
 
@@ -44,3 +45,26 @@ class TaskActivityAction(str, enum.Enum):
     STATUS_CHANGED = "status_changed"
     ASSIGNED = "assigned"
     UNASSIGNED = "unassigned"
+
+
+class NotificationType(str, enum.Enum):
+    TASK_ASSIGNED = "task_assigned"
+    TASK_STATUS_CHANGED = "task_status_changed"
+    MENTIONED = "mentioned"
+    ISSUE_RAISED = "issue_raised"
+    ISSUE_ASSIGNED = "issue_assigned"
+    COMMENT_REPLY = "comment_reply"
+
+
+class IssueSeverity(str, enum.Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class IssueStatus(str, enum.Enum):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
+    CLOSED = "closed"

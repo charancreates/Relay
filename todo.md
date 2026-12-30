@@ -43,3 +43,51 @@ Phase 5: Deploy & Submission
 [x] Finalize README.md (setup steps, architecture explanation, RBAC matrix, ER diagram in Mermaid, API overview).
 
 [x] Add screenshots or a short screen recording before final submission.
+
+Phase 6: Collaboration Extension (one branch and PR per item)
+
+[x] chore/ci-and-pr-template: PR checks for backend tests, migrations and frontend build, plus a PR template.
+
+[x] fix/block-tasks-in-archived-projects: refuse new tasks in archived projects.
+
+[x] Cherry-pick the archived-project fix to main through its own PR.
+
+[x] feature/project-members: project members table, filled from existing owners and assignees.
+
+[x] feature/project-archive: archive and restore, who and when, separate archived list, read-only archived projects.
+
+[x] feature/kanban-board: Review column, saved card positions, and a board query separate from the table.
+
+[x] feature/notifications: bell, unread count, history, mark one or all as read.
+
+[x] feature/task-comments: task comments and @mentions.
+
+[x] feature/issues: assignee, severity, status, reopening, optional task link, comments, activity history, and notifications.
+
+[x] feature/attachments: image and PDF upload, preview, download and delete for projects and tasks.
+
+[x] docs/api-documentation: README, permissions table and database diagram.
+
+[x] Release PR from develop into main.
+
+Phase 7: Git Evaluation Evidence
+
+[x] Protect main and develop (PR and passing checks required).
+
+[x] Sync a feature branch with develop, and resolve a real merge conflict.
+
+[x] Revert an incorrect commit through a PR.
+
+[x] Cherry-pick a fix from develop to a branch from main.
+
+Phase 8: Improvements After Review
+
+[x] feature/view-files, feature/pdf-new-tab: view files without downloading.
+
+[x] feature/delete-issue: admins can delete issues.
+
+[x] feature/notification-popups: popups within 5 seconds.
+
+[x] feature/comment-replies: replies on task and issue comments.
+
+[x] feature/supabase-storage: keep uploaded files in a private Supabase bucket, or on local disk without keys.

@@ -58,3 +58,11 @@ class ConflictError(DomainError):
 class ValidationError(DomainError):
     status_code = 422
     error_code = "validation_error"
+
+
+class StorageUnavailableError(DomainError):
+    status_code = 503
+    error_code = "storage_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("File storage is not available right now. Please try again.")

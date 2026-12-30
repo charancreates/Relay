@@ -14,7 +14,7 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
-  type DragOverEvent,
+  type DragMoveEvent,
   type DragStartEvent,
   type DropAnimation,
 } from '@dnd-kit/core'
@@ -34,6 +34,7 @@ import { PriorityBadge } from './Badges'
 const COLUMN_ACCENTS: Record<TaskStatus, string> = {
   todo: 'bg-stone-400',
   in_progress: 'bg-amber-500',
+  review: 'bg-violet-500',
   done: 'bg-emerald-500',
 }
 
@@ -61,11 +62,11 @@ interface KanbanBoardProps {
   canManageTasks: boolean
   currentUserId: number
   activeStatusFilter?: TaskStatus | ''
-  onStatusChange: (taskId: number, status: TaskStatus) => void
+  onMove: (taskId: number, status: TaskStatus, beforeTaskId: number | null) => void
   onSelect: (task: Task) => void
   onEdit: (task: Task) => void
   onDelete: (task: Task) => void
-  onQuickAdd: (status: TaskStatus) => void
+  onQuickAdd?: (status: TaskStatus) => void
 }
 
 function TaskCardContent({
@@ -136,7 +137,9 @@ function TaskCardContent({
           ) : (
             <Lock
               className="h-3.5 w-3.5 text-stone-400"
-              aria-label="Assigned to another teammate"
+              aria-label={
+                task.project_is_archived ? 'Project is archived' : 'Assigned to another teammate'
+              }
             />
           )}
         </div>
@@ -199,14 +202,32 @@ function TaskCardContent({
   )
 }
 
-function DropPlaceholderSlot({ heightHint }: { heightHint: number }) {
+/** Marks where the card will land. It takes no space, so the column never jumps. */
+function DropLine({ atEnd = false }: { atEnd?: boolean }) {
   return (
     <div
-      style={{ minHeight: Math.max(92, Math.min(heightHint, 180)) }}
-      className="animate-slot-expand rounded-xl border-2 border-dashed border-orange-500/65 bg-orange-100/40 transition-all"
+      className={`pointer-events-none absolute inset-x-1 z-10 h-1 rounded-full bg-orange-500 ${
+        atEnd ? '-bottom-2' : '-top-2'
+      }`}
       aria-hidden="true"
     />
   )
+}
+
+interface DropTarget {
+  status: TaskStatus
+  beforeTaskId: number | null
+}
+
+/** Find the first card in the column whose middle is below the middle of the dragged card. */
+function findCardBelow(column: Element, draggedId: number, draggedMiddle: number): number | null {
+  for (const card of column.querySelectorAll<HTMLElement>('[data-task-id]')) {
+    const id = Number(card.dataset.taskId)
+    if (id === draggedId) continue
+    const { top, height } = card.getBoundingClientRect()
+    if (top + height / 2 > draggedMiddle) return id
+  }
+  return null
 }
 
 function DraggableTaskCard({
@@ -237,6 +258,7 @@ function DraggableTaskCard({
     return (
       <div
         ref={setNodeRef}
+        data-task-id={task.id}
         className="min-h-[96px] rounded-xl border-2 border-dashed border-stone-300/90 bg-stone-200/50"
         aria-hidden="true"
       />
@@ -246,6 +268,7 @@ function DraggableTaskCard({
   return (
     <div
       ref={setNodeRef}
+      data-task-id={task.id}
       {...attributes}
       {...listeners}
       className={`touch-manipulation ${
@@ -271,8 +294,8 @@ function KanbanColumn({
   currentUserId,
   isDraggingAny,
   isTargetColumn,
-  showDropSlot,
-  activeCardHeight,
+  dropTarget,
+  draggedTaskId,
   settledTaskId,
   onSelect,
   onEdit,
@@ -285,20 +308,23 @@ function KanbanColumn({
   currentUserId: number
   isDraggingAny: boolean
   isTargetColumn: boolean
-  showDropSlot: boolean
-  activeCardHeight: number
+  dropTarget: DropTarget | null
+  draggedTaskId: number | null
   settledTaskId: number | null
   onSelect: (task: Task) => void
   onEdit: (task: Task) => void
   onDelete: (task: Task) => void
-  onQuickAdd: (status: TaskStatus) => void
+  onQuickAdd?: (status: TaskStatus) => void
 }) {
   const { setNodeRef } = useDroppable({ id: status })
-  const displayCount = tasks.length + (showDropSlot ? 1 : 0)
+  const showEndLine =
+    dropTarget?.beforeTaskId === null && tasks.some((task) => task.id !== draggedTaskId)
 
   return (
     <section
       ref={setNodeRef}
+      data-column={status}
+      aria-label={TASK_STATUS_LABELS[status]}
       className={`flex min-h-[26rem] flex-col rounded-2xl p-3 transition-[background-color,box-shadow] duration-150 ${
         isTargetColumn
           ? 'bg-orange-50/80 ring-2 ring-orange-500/50'
@@ -310,10 +336,10 @@ function KanbanColumn({
           <span className={`h-2 w-2 rounded-full ${COLUMN_ACCENTS[status]}`} />
           <h3 className="text-[13px] font-semibold text-stone-800">{TASK_STATUS_LABELS[status]}</h3>
           <span className="rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-stone-600">
-            {displayCount}
+            {tasks.length}
           </span>
         </div>
-        {canManageTasks && (
+        {canManageTasks && onQuickAdd && (
           <button
             type="button"
             onClick={() => onQuickAdd(status)}
@@ -326,25 +352,28 @@ function KanbanColumn({
       </div>
 
       <div className="flex flex-1 flex-col gap-2.5">
-        {showDropSlot && <DropPlaceholderSlot heightHint={activeCardHeight} />}
-
-        {tasks.map((task) => {
-          const canDrag = canManageTasks || task.assignee_id === currentUserId
+        {tasks.map((task, index) => {
+          const canDrag =
+            !task.project_is_archived &&
+            (canManageTasks || task.assignee_id === currentUserId)
           return (
-            <DraggableTaskCard
-              key={task.id}
-              task={task}
-              canDrag={canDrag}
-              canManageTasks={canManageTasks}
-              isSettling={settledTaskId === task.id}
-              onSelect={onSelect}
-              onEdit={onEdit}
-              onDelete={onDelete}
-            />
+            <div key={task.id} className="relative">
+              {dropTarget?.beforeTaskId === task.id && <DropLine />}
+              <DraggableTaskCard
+                task={task}
+                canDrag={canDrag}
+                canManageTasks={canManageTasks}
+                isSettling={settledTaskId === task.id}
+                onSelect={onSelect}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
+              {showEndLine && index === tasks.length - 1 && <DropLine atEnd />}
+            </div>
           )
         })}
 
-        {tasks.length === 0 && !showDropSlot && (
+        {tasks.length === 0 && (
           <div
             className={`flex flex-1 items-center justify-center rounded-xl px-4 py-10 text-center text-xs transition-colors ${
               isDraggingAny
@@ -365,19 +394,19 @@ export function KanbanBoard({
   canManageTasks,
   currentUserId,
   activeStatusFilter = '',
-  onStatusChange,
+  onMove,
   onSelect,
   onEdit,
   onDelete,
   onQuickAdd,
 }: KanbanBoardProps) {
   const [activeTask, setActiveTask] = useState<Task | null>(null)
-  const [overStatus, setOverStatus] = useState<TaskStatus | null>(null)
-  const [activeCardHeight, setActiveCardHeight] = useState<number>(112)
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
   const [settledTaskId, setSettledTaskId] = useState<number | null>(null)
   const [shouldAnimateReturn, setShouldAnimateReturn] = useState<boolean>(true)
   const settleTimerRef = useRef<number | null>(null)
   const cardWidthRef = useRef<number>(288)
+  const boardRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     return () => {
@@ -402,6 +431,7 @@ export function KanbanBoard({
     const grouped: Record<TaskStatus, Task[]> = {
       todo: [],
       in_progress: [],
+      review: [],
       done: [],
     }
     for (const task of tasks) {
@@ -412,7 +442,7 @@ export function KanbanBoard({
 
   const resetDrag = () => {
     setActiveTask(null)
-    setOverStatus(null)
+    setDropTarget(null)
     document.body.style.cursor = ''
   }
 
@@ -423,44 +453,53 @@ export function KanbanBoard({
     const rect = event.active.rect.current.initial
     if (rect) {
       cardWidthRef.current = Math.round(rect.width)
-      setActiveCardHeight(Math.round(rect.height))
     }
 
     setActiveTask(task)
-    setOverStatus(task.status)
     setShouldAnimateReturn(true)
     document.body.style.cursor = 'grabbing'
   }
 
-  const handleDragOver = (event: DragOverEvent) => {
-    if (!event.over) {
-      setOverStatus(null)
-      setShouldAnimateReturn(true)
-      return
+  const findDropTarget = (event: DragMoveEvent | DragEndEvent): DropTarget | null => {
+    const status = event.over?.id as TaskStatus | undefined
+    const rect = event.active.rect.current.translated
+    const column = boardRef.current?.querySelector(`[data-column="${status}"]`)
+    if (!status || !rect || !column) return null
+    return {
+      status,
+      beforeTaskId: findCardBelow(column, Number(event.active.id), rect.top + rect.height / 2),
     }
-    const candidate = String(event.over.id) as TaskStatus
-    if (TASK_STATUSES.includes(candidate)) {
-      setOverStatus(candidate)
-      setShouldAnimateReturn(activeTask ? candidate === activeTask.status : true)
-    }
+  }
+
+  const isSamePlace = (task: Task, target: DropTarget) => {
+    if (task.status !== target.status) return false
+    const column = tasksByStatus[task.status]
+    const next = column[column.findIndex((t) => t.id === task.id) + 1]
+    return (next?.id ?? null) === target.beforeTaskId
+  }
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    const target = findDropTarget(event)
+    setShouldAnimateReturn(!target || !activeTask || isSamePlace(activeTask, target))
+    setDropTarget((current) =>
+      current?.status === target?.status && current?.beforeTaskId === target?.beforeTaskId
+        ? current
+        : target,
+    )
   }
 
   const handleDragEnd = (event: DragEndEvent) => {
     const dragged = activeTask
-    const over = event.over
+    const target = findDropTarget(event)
     resetDrag()
 
-    if (!dragged || !over) return
-
-    const targetStatus = String(over.id) as TaskStatus
-    if (!TASK_STATUSES.includes(targetStatus)) return
-    if (dragged.status === targetStatus) return
+    if (!dragged || !target || isSamePlace(dragged, target)) return
 
     setSettledTaskId(dragged.id)
     if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
     settleTimerRef.current = window.setTimeout(() => setSettledTaskId(null), 240)
 
-    onStatusChange(dragged.id, targetStatus)
+    onMove(dragged.id, target.status, target.beforeTaskId)
   }
 
   return (
@@ -468,20 +507,18 @@ export function KanbanBoard({
       sensors={sensors}
       collisionDetection={columnCollisionDetection}
       onDragStart={handleDragStart}
-      onDragOver={handleDragOver}
+      onDragMove={handleDragMove}
       onDragEnd={handleDragEnd}
       onDragCancel={resetDrag}
     >
       <div
+        ref={boardRef}
         className={`grid grid-cols-1 gap-4 ${
-          visibleStatuses.length === 1 ? 'max-w-xl' : 'md:grid-cols-3'
+          visibleStatuses.length === 1 ? 'max-w-xl' : 'md:grid-cols-2 xl:grid-cols-4'
         }`}
       >
         {visibleStatuses.map((status) => {
-          const isTarget = Boolean(activeTask && overStatus === status)
-          const showDropSlot = Boolean(
-            activeTask && overStatus === status && activeTask.status !== status,
-          )
+          const isTarget = Boolean(activeTask && dropTarget?.status === status)
           return (
             <KanbanColumn
               key={status}
@@ -491,8 +528,8 @@ export function KanbanBoard({
               currentUserId={currentUserId}
               isDraggingAny={Boolean(activeTask)}
               isTargetColumn={isTarget}
-              showDropSlot={showDropSlot}
-              activeCardHeight={activeCardHeight}
+              dropTarget={isTarget ? dropTarget : null}
+              draggedTaskId={activeTask?.id ?? null}
               settledTaskId={settledTaskId}
               onSelect={onSelect}
               onEdit={onEdit}

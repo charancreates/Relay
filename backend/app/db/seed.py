@@ -24,6 +24,8 @@ from app.models import (
     User,
     UserRole,
 )
+from app.repositories.project_member_repository import ProjectMemberRepository
+from app.repositories.task_repository import TaskRepository
 
 DEMO_ORG_NAME = "Relay Demo"
 DEMO_ORG_SLUG = "relay-demo"
@@ -100,6 +102,10 @@ def _get_or_create_project(
     )
     db.add(project)
     db.flush()
+    if owner_id is not None:
+        ProjectMemberRepository(db).add(
+            project_id=project.id, user_id=owner_id, organization_id=organization_id
+        )
     return project, True
 
 
@@ -136,6 +142,7 @@ def _get_or_create_task(
         title=title,
         description=description,
         status=status,
+        position=TaskRepository(db).next_position(project_id=project_id, status=status),
         priority=priority,
         due_date=due_date,
         estimated_hours=estimated_hours,
@@ -143,6 +150,10 @@ def _get_or_create_task(
     )
     db.add(task)
     db.flush()
+    if assignee_id is not None:
+        ProjectMemberRepository(db).add(
+            project_id=project_id, user_id=assignee_id, organization_id=organization_id
+        )
     db.add(
         TaskActivity(
             task_id=task.id,

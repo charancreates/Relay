@@ -53,6 +53,24 @@ class UserRepository:
         )
         return list(self.db.scalars(items_stmt).all()), total
 
+    def list_active(self, organization_id: int) -> list[User]:
+        stmt = select(User).where(
+            User.organization_id == organization_id, User.is_active.is_(True)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def filter_active_ids(self, user_ids: set[int], organization_id: int) -> list[int]:
+        stmt = (
+            select(User.id)
+            .where(
+                User.id.in_(user_ids),
+                User.organization_id == organization_id,
+                User.is_active.is_(True),
+            )
+            .order_by(User.id)
+        )
+        return list(self.db.scalars(stmt).all())
+
     def get_org_by_slug(self, slug: str) -> Organization | None:
         return self.db.scalar(select(Organization).where(Organization.slug == slug))
 

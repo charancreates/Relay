@@ -1,4 +1,8 @@
+from app.models.attachment import Attachment
 from app.models.enums import (
+    IssueSeverity,
+    IssueStatus,
+    NotificationType,
     ProjectStatus,
     SortOrder,
     TaskActivityAction,
@@ -7,20 +11,34 @@ from app.models.enums import (
     TaskStatus,
     UserRole,
 )
+from app.models.issue import Issue, IssueActivity, IssueComment
+from app.models.notification import Notification
 from app.models.organization import Organization
 from app.models.project import Project
+from app.models.project_member import ProjectMember
 from app.models.task import Task
 from app.models.task_activity import TaskActivity
+from app.models.task_comment import TaskComment
 from app.models.user import User
 
 __all__ = [
+    "Attachment",
+    "Issue",
+    "IssueActivity",
+    "IssueComment",
+    "IssueSeverity",
+    "IssueStatus",
+    "Notification",
+    "NotificationType",
     "Organization",
     "Project",
+    "ProjectMember",
     "ProjectStatus",
     "SortOrder",
     "Task",
     "TaskActivity",
     "TaskActivityAction",
+    "TaskComment",
     "TaskPriority",
     "TaskSortBy",
     "TaskStatus",

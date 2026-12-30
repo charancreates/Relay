@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -22,6 +22,8 @@ class Settings(BaseSettings):
         env_file=(REPO_ROOT / ".env", BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        # Keep keys out of the error shown when a setting is wrong.
+        hide_input_in_errors=True,
     )
 
     PROJECT_NAME: str = "Relay API"
@@ -34,6 +36,13 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "change-me-in-production-use-a-long-random-secret"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
+    # Uploaded files are kept in this private Supabase bucket when the URL and key are set.
+    SUPABASE_URL: str = ""
+    SUPABASE_SECRET_KEY: SecretStr = SecretStr("")
+    SUPABASE_BUCKET: str = "relay-files"
+    # Otherwise they are kept here. Mount a volume in production.
+    UPLOAD_DIR: Path = BACKEND_DIR / "uploads"
 
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",
@@ -51,6 +60,16 @@ class Settings(BaseSettings):
                     "SECRET_KEY must be set to a strong random value (>= 32 chars) "
                     f"when ENVIRONMENT={self.ENVIRONMENT!r}"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def validate_supabase(self) -> Self:
+        self.SUPABASE_URL = self.SUPABASE_URL.strip().rstrip("/")
+        key = self.SUPABASE_SECRET_KEY.get_secret_value()
+        if bool(self.SUPABASE_URL) != bool(key):
+            raise ValueError("Set both SUPABASE_URL and SUPABASE_SECRET_KEY, or neither")
+        if key.startswith("sb_publishable_"):
+            raise ValueError("SUPABASE_SECRET_KEY needs the secret key, not the publishable key")
         return self
 
     @property

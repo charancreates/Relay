@@ -1,12 +1,22 @@
-import type { ProjectStatus, Task, TaskPriority, TaskStatus, UserRole } from '../types/api'
+import type {
+  IssueSeverity,
+  IssueStatus,
+  ProjectStatus,
+  Task,
+  TaskPriority,
+  TaskStatus,
+  UserRole,
+} from '../types/api'
 
-export const TASK_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
+export const TASK_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'review', 'done']
 export const TASK_PRIORITIES: TaskPriority[] = ['low', 'medium', 'high', 'urgent']
-export const PROJECT_STATUSES: ProjectStatus[] = ['active', 'completed', 'archived']
+// Archiving has its own action, so it is not a status people can pick.
+export const EDITABLE_PROJECT_STATUSES: ProjectStatus[] = ['active', 'completed']
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: 'Todo',
+  todo: 'To Do',
   in_progress: 'In Progress',
+  review: 'Review',
   done: 'Completed',
 }
 
@@ -15,6 +25,23 @@ export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
   medium: 'Medium',
   high: 'High',
   urgent: 'Urgent',
+}
+
+export const ISSUE_SEVERITIES: IssueSeverity[] = ['critical', 'high', 'medium', 'low']
+export const ISSUE_STATUSES: IssueStatus[] = ['open', 'in_progress', 'resolved', 'closed']
+
+export const ISSUE_SEVERITY_LABELS: Record<IssueSeverity, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+}
+
+export const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+  open: 'Open',
+  in_progress: 'In Progress',
+  resolved: 'Resolved',
+  closed: 'Closed',
 }
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
@@ -95,6 +122,12 @@ export function formatEstimate(hours: number | null | undefined, emptyLabel = 'N
   return `${wholeHours}h ${mins}m`
 }
 
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export function exportTasksCsv(tasks: Task[], filename: string): void {
   const headers = [
     'ID',
@@ -123,7 +156,10 @@ export function exportTasksCsv(tasks: Task[], filename: string): void {
       .join(','),
   )
   const csv = [headers.join(','), ...rows].join('\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), filename)
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

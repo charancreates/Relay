@@ -10,7 +10,7 @@ def test_projects_crud_and_cascade_delete(client, admin_headers, manager_headers
     assert project["status"] == "active"
     assert project["owner_id"] == users["manager"].id
     assert project["task_count"] == 0
-    assert project["status_counts"] == {"todo": 0, "in_progress": 0, "done": 0}
+    assert project["status_counts"] == {"todo": 0, "in_progress": 0, "review": 0, "done": 0}
 
     task_res = client.post(
         "/api/v1/tasks",
@@ -41,7 +41,7 @@ def test_projects_crud_and_cascade_delete(client, admin_headers, manager_headers
     assert detail_res.status_code == 200
     detail = detail_res.json()
     assert detail["task_count"] == 1
-    assert detail["status_counts"] == {"todo": 0, "in_progress": 1, "done": 0}
+    assert detail["status_counts"] == {"todo": 0, "in_progress": 1, "review": 0, "done": 0}
     assert "tasks" not in detail  # lightweight metadata contract
 
     patch_res = client.patch(
@@ -81,7 +81,7 @@ def test_project_with_zero_tasks_edge_case(client, manager_headers, alice_header
     assert detail_res.status_code == 200
     detail = detail_res.json()
     assert detail["task_count"] == 0
-    assert detail["status_counts"] == {"todo": 0, "in_progress": 0, "done": 0}
+    assert detail["status_counts"] == {"todo": 0, "in_progress": 0, "review": 0, "done": 0}
 
 
 def test_projects_rbac_blocks(client, manager_headers, alice_headers):

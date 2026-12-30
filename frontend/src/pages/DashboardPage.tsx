@@ -63,6 +63,7 @@ export function DashboardPage() {
 
   const todoCount = dashboard.tasks_by_status.todo ?? 0
   const inProgressCount = dashboard.tasks_by_status.in_progress ?? 0
+  const reviewCount = dashboard.tasks_by_status.review ?? 0
   const doneCount = dashboard.tasks_by_status.done ?? 0
   const totalTasks = dashboard.total_tasks || 0
 
@@ -72,7 +73,7 @@ export function DashboardPage() {
     {
       label: 'Total Projects',
       value: dashboard.total_projects,
-      sub: 'Across all statuses',
+      sub: 'Archived not included',
       icon: FolderKanban,
       iconBg: 'bg-orange-50 text-orange-700',
       to: '/projects',
@@ -269,12 +270,17 @@ export function DashboardPage() {
               <div
                 style={{ width: `${(todoCount / totalTasks) * 100}%` }}
                 className="bg-stone-400 transition-all duration-300"
-                title={`Todo: ${todoCount}`}
+                title={`To Do: ${todoCount}`}
               />
               <div
                 style={{ width: `${(inProgressCount / totalTasks) * 100}%` }}
                 className="bg-amber-400 transition-all duration-300"
                 title={`In Progress: ${inProgressCount}`}
+              />
+              <div
+                style={{ width: `${(reviewCount / totalTasks) * 100}%` }}
+                className="bg-violet-400 transition-all duration-300"
+                title={`Review: ${reviewCount}`}
               />
               <div
                 style={{ width: `${(doneCount / totalTasks) * 100}%` }}
@@ -285,10 +291,11 @@ export function DashboardPage() {
           )}
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: 'Todo', count: todoCount, dot: 'bg-stone-400' },
+            { label: 'To Do', count: todoCount, dot: 'bg-stone-400' },
             { label: 'In Progress', count: inProgressCount, dot: 'bg-amber-400' },
+            { label: 'Review', count: reviewCount, dot: 'bg-violet-400' },
             { label: 'Completed', count: doneCount, dot: 'bg-emerald-500' },
           ].map((item) => (
             <div
@@ -367,8 +374,9 @@ export function DashboardPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-stone-600">
-                    <span>Todo: {member.todo}</span>
+                    <span>To Do: {member.todo}</span>
                     <span>In Prog: {member.in_progress}</span>
+                    <span>Review: {member.review}</span>
                     <span>Done: {member.done}</span>
                     <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-semibold text-stone-900">
                       {member.total_tasks} total
@@ -386,6 +394,10 @@ export function DashboardPage() {
                       <div
                         style={{ width: `${(member.in_progress / maxEmployeeTasks) * 100}%` }}
                         className="bg-amber-400 transition-all duration-300"
+                      />
+                      <div
+                        style={{ width: `${(member.review / maxEmployeeTasks) * 100}%` }}
+                        className="bg-violet-400 transition-all duration-300"
                       />
                       <div
                         style={{ width: `${(member.done / maxEmployeeTasks) * 100}%` }}

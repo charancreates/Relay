@@ -17,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.enums import TaskPriority, TaskStatus
+from app.models.enums import ProjectStatus, TaskPriority, TaskStatus
 from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
@@ -48,7 +48,7 @@ class Task(TimestampMixin, Base):
         ),
         Index("ix_tasks_org_status", "organization_id", "status"),
         Index("ix_tasks_org_due_date", "organization_id", "due_date"),
-        Index("ix_tasks_project_status", "project_id", "status"),
+        Index("ix_tasks_project_status_position", "project_id", "status", "position"),
         Index("ix_tasks_assignee_status", "assignee_id", "status"),
         Index("ix_tasks_project_priority_created", "project_id", "priority", "created_at"),
     )
@@ -65,6 +65,8 @@ class Task(TimestampMixin, Base):
         nullable=False,
         server_default=TaskStatus.TODO.value,
     )
+    # Order of the card inside its board column, lowest first.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
     priority: Mapped[TaskPriority] = mapped_column(
         Enum(
             TaskPriority,
@@ -104,3 +106,7 @@ class Task(TimestampMixin, Base):
         passive_deletes=True,
         order_by="TaskActivity.created_at.desc(), TaskActivity.id.desc()",
     )
+
+    @property
+    def project_is_archived(self) -> bool:
+        return self.project.status == ProjectStatus.ARCHIVED

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  Bell,
   CheckCircle2,
   CheckSquare,
   FolderKanban,
@@ -12,6 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { useNotificationPopups, useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useAuth } from '../lib/auth'
 import { getInitials } from '../lib/format'
 import { RoleBadge } from './Badges'
@@ -21,13 +23,28 @@ const NAV_ITEMS = [
   { to: '/my-tasks', label: 'My Tasks', icon: CheckCircle2, end: false, managerOnly: false },
   { to: '/projects', label: 'Projects', icon: FolderKanban, end: false, managerOnly: false },
   { to: '/tasks', label: 'All Tasks', icon: CheckSquare, end: false, managerOnly: false },
+  { to: '/notifications', label: 'Notifications', icon: Bell, end: false, managerOnly: false },
   { to: '/workload', label: 'Workload', icon: Activity, end: false, managerOnly: true },
   { to: '/team', label: 'Team', icon: Users, end: false, managerOnly: false },
 ]
 
+function UnreadBadge({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <span
+      aria-label={`${count} unread`}
+      className="rounded-full bg-orange-700 px-1.5 py-0.5 text-[11px] leading-none font-bold text-white tabular-nums"
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
 export function AppLayout() {
   const { user, isManagerOrAdmin, logout } = useAuth()
   const navigate = useNavigate()
+  const unreadCount = useUnreadNotificationCount()
+  useNotificationPopups()
   const [mobileOpen, setMobileOpen] = useState(false)
   const visibleNavItems = NAV_ITEMS.filter((item) => !item.managerOnly || isManagerOrAdmin)
 
@@ -72,7 +89,8 @@ export function AppLayout() {
                     isActive ? 'text-orange-700' : 'text-stone-400 group-hover:text-stone-700'
                   }`}
                 />
-                <span>{label}</span>
+                <span className="flex-1">{label}</span>
+                {to === '/notifications' && <UnreadBadge count={unreadCount} />}
               </>
             )}
           </NavLink>
@@ -121,14 +139,24 @@ export function AppLayout() {
           </div>
           <span className="text-base font-bold tracking-tight text-stone-900">Relay</span>
         </div>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="rounded-lg p-2 text-stone-600 hover:bg-stone-200/60"
-          aria-label="Open menu"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <Link
+            to="/notifications"
+            className="flex items-center gap-1 rounded-lg p-2 text-stone-600 hover:bg-stone-200/60"
+            aria-label={`Notifications, ${unreadCount} unread`}
+          >
+            <Bell className="h-5 w-5" />
+            <UnreadBadge count={unreadCount} />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="rounded-lg p-2 text-stone-600 hover:bg-stone-200/60"
+            aria-label="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        </div>
       </header>
 
       {/* Mobile drawer */}

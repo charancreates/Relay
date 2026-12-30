@@ -7,11 +7,19 @@ from app.schemas.common import ProjectNameStr
 from app.schemas.user import UserSummary
 
 
+def _reject_archived(value: ProjectStatus | None) -> ProjectStatus | None:
+    if value == ProjectStatus.ARCHIVED:
+        raise ValueError("Use the archive action to archive a project")
+    return value
+
+
 class ProjectCreate(BaseModel):
     name: ProjectNameStr
     description: str | None = Field(default=None, max_length=5000)
     status: ProjectStatus = ProjectStatus.ACTIVE
     owner_id: int | None = Field(default=None, ge=1)
+
+    _status_not_archived = field_validator("status")(_reject_archived)
 
 
 class ProjectUpdate(BaseModel):
@@ -27,6 +35,8 @@ class ProjectUpdate(BaseModel):
             raise ValueError("Field cannot be null")
         return value
 
+    _status_not_archived = field_validator("status")(_reject_archived)
+
 
 class ProjectResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -37,6 +47,8 @@ class ProjectResponse(BaseModel):
     status: ProjectStatus
     owner_id: int | None
     owner: UserSummary | None = None
+    archived_at: datetime | None = None
+    archived_by: UserSummary | None = None
     task_count: int = 0
     total_estimated_hours: float = 0.0
     remaining_estimated_hours: float = 0.0

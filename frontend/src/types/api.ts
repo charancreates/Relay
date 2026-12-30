@@ -1,6 +1,6 @@
 export type UserRole = 'admin' | 'manager' | 'employee'
 export type ProjectStatus = 'active' | 'completed' | 'archived'
-export type TaskStatus = 'todo' | 'in_progress' | 'done'
+export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 export type TaskSortBy = 'created_at' | 'priority' | 'due_date' | 'estimated_hours'
 export type TaskActivityAction =
@@ -87,10 +87,12 @@ export interface Task {
   title: string
   description: string | null
   status: TaskStatus
+  position: number
   priority: TaskPriority
   due_date: string | null
   estimated_hours: number | null
   project_id: number
+  project_is_archived: boolean
   assignee_id: number | null
   assignee: UserSummary | null
   created_at: string
@@ -141,6 +143,12 @@ export interface TaskFilters {
   offset?: number
 }
 
+export interface BoardFilters {
+  priority?: TaskPriority | ''
+  assignee_id?: number | 'unassigned' | ''
+  search?: string
+}
+
 export interface Project {
   id: number
   name: string
@@ -148,12 +156,20 @@ export interface Project {
   status: ProjectStatus
   owner_id: number | null
   owner: UserSummary | null
+  archived_at: string | null
+  archived_by: UserSummary | null
   task_count: number
   total_estimated_hours: number
   remaining_estimated_hours: number
   status_counts: Record<TaskStatus, number>
   created_at: string
   updated_at: string
+}
+
+export interface ProjectMember {
+  user: UserSummary
+  is_owner: boolean
+  added_at: string
 }
 
 export interface ProjectCreatePayload {
@@ -179,6 +195,7 @@ export interface EmployeeTaskCount {
   total_tasks: number
   todo: number
   in_progress: number
+  review: number
   done: number
 }
 
@@ -216,6 +233,7 @@ export interface WorkloadMember {
   is_active: boolean
   todo: number
   in_progress: number
+  review: number
   done: number
   active_tasks: number
   overdue_tasks: number
@@ -237,4 +255,87 @@ export interface TeamWorkload {
   members: WorkloadMember[]
   projects: WorkloadProject[]
   unassigned_tasks: WorkloadTaskItem[]
+}
+
+export type NotificationType =
+  | 'task_assigned'
+  | 'task_status_changed'
+  | 'mentioned'
+  | 'issue_raised'
+  | 'issue_assigned'
+  | 'comment_reply'
+
+export interface AppNotification {
+  id: number
+  type: NotificationType
+  message: string
+  excerpt: string | null
+  actor: UserSummary | null
+  project_id: number
+  task_id: number | null
+  issue_id: number | null
+  read_at: string | null
+  created_at: string
+}
+
+export interface CommentCreatePayload {
+  body: string
+  parent_id: number | null
+}
+
+export interface Comment {
+  id: number
+  parent_id: number | null
+  body: string
+  is_deleted: boolean
+  author: UserSummary | null
+  created_at: string
+}
+
+export type IssueSeverity = 'critical' | 'high' | 'medium' | 'low'
+export type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
+
+export interface Issue {
+  id: number
+  project_id: number
+  project_is_archived: boolean
+  title: string
+  description: string | null
+  severity: IssueSeverity
+  status: IssueStatus
+  reporter: UserSummary | null
+  assignee: UserSummary | null
+  task: { id: number; title: string } | null
+  created_at: string
+  updated_at: string
+}
+
+export interface IssueFilters {
+  status?: IssueStatus
+  severity?: IssueSeverity
+  assignee_id?: number
+}
+
+export interface IssueFormValues {
+  title: string
+  description: string | null
+  severity: IssueSeverity
+  assignee_id: number | null
+  task_id: number | null
+}
+
+export type IssueCreatePayload = IssueFormValues & { project_id: number }
+export type IssueUpdatePayload = Partial<IssueFormValues> & { status?: IssueStatus }
+
+export type IssueActivity = Omit<TaskActivity, 'task_id'>
+
+export interface Attachment {
+  id: number
+  project_id: number
+  task_id: number | null
+  file_name: string
+  content_type: string
+  size_bytes: number
+  uploaded_by: UserSummary | null
+  created_at: string
 }

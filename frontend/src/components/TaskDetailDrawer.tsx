@@ -1,20 +1,18 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId } from 'react'
 import {
   AlertCircle,
   Calendar,
   Clock,
-  History,
-  Loader2,
   Pencil,
   Trash2,
   User as UserIcon,
   X,
 } from 'lucide-react'
+import { useDrawer } from '../hooks/useDrawer'
 import { useTaskActivity } from '../hooks/useTasks'
 import {
   formatDate,
   formatEstimate,
-  formatRelativeTime,
   getInitials,
   isTaskDueSoon,
   isTaskOverdue,
@@ -22,7 +20,10 @@ import {
   TASK_STATUSES,
 } from '../lib/format'
 import type { Task, TaskActivity, TaskStatus } from '../types/api'
+import { ActivityLog } from './ActivityLog'
+import { AttachmentList } from './AttachmentList'
 import { PriorityBadge, TaskStatusBadge } from './Badges'
+import { TaskComments } from './TaskComments'
 
 interface TaskDetailDrawerProps {
   task: Task | null
@@ -76,31 +77,14 @@ export function TaskDetailDrawer({
   onDelete,
 }: TaskDetailDrawerProps) {
   const titleId = useId()
-  const onCloseRef = useRef(onClose)
-  const isOpen = Boolean(task)
-  const { data: activity = [], isLoading: activityLoading } = useTaskActivity(task?.id ?? null)
-
-  useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => {
-      window.removeEventListener('keydown', handleKey)
-      document.body.style.overflow = previousOverflow
-    }
-  }, [isOpen])
+  const { data: activity, isLoading: activityLoading } = useTaskActivity(task?.id ?? null)
+  useDrawer(Boolean(task), onClose)
 
   if (!task) return null
 
-  const canChangeStatus = canManageTasks || task.assignee_id === currentUserId
+  const isReadOnly = task.project_is_archived
+  const canChangeStatus =
+    !isReadOnly && (canManageTasks || task.assignee_id === currentUserId)
   const overdue = isTaskOverdue(task)
   const dueSoon = isTaskDueSoon(task)
 
@@ -147,6 +131,12 @@ export function TaskDetailDrawer({
         </header>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          {isReadOnly && (
+            <p className="rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-xs text-stone-600">
+              This task is read-only because its project is archived.
+            </p>
+          )}
+
           {/* Quick metadata */}
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 sm:grid-cols-2">
             <div>
@@ -230,39 +220,23 @@ export function TaskDetailDrawer({
             </p>
           </section>
 
-          {/* Activity Log */}
-          <section>
-            <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-orange-700" />
-              <h3 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
-                Activity
-              </h3>
-            </div>
+          <AttachmentList
+            key={`files-${task.id}`}
+            projectId={task.project_id}
+            taskId={task.id}
+            isReadOnly={isReadOnly}
+          />
 
-            {activityLoading ? (
-              <div className="mt-3 flex items-center gap-2 text-xs text-stone-500">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-700" />
-                Loading history...
-              </div>
-            ) : activity.length === 0 ? (
-              <p className="mt-3 text-xs text-stone-400">No activity recorded yet.</p>
-            ) : (
-              <ol className="mt-3 space-y-3 border-l-2 border-stone-100 pl-4">
-                {activity.map((entry) => (
-                  <li key={entry.id} className="relative text-xs">
-                    <span className="absolute top-1 -left-[21px] h-2.5 w-2.5 rounded-full border-2 border-white bg-orange-500" />
-                    <p className="font-medium text-stone-800">{formatActivityText(entry)}</p>
-                    <p className="mt-0.5 text-[11px] text-stone-400">
-                      {formatRelativeTime(entry.created_at)}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+          <TaskComments key={task.id} taskId={task.id} isReadOnly={isReadOnly} />
+
+          <ActivityLog
+            entries={activity}
+            isLoading={activityLoading}
+            describe={formatActivityText}
+          />
         </div>
 
-        {canManageTasks && (
+        {canManageTasks && !isReadOnly && (
           <footer className="flex items-center justify-between gap-2 border-t border-stone-100 px-6 py-3.5">
             <button
               type="button"
