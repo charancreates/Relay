@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import case, func, select
+from sqlalchemy import ColumnElement, case, exists, func, select
 from sqlalchemy.orm import Session
 
-from app.models.enums import TaskPriority, TaskStatus, UserRole
+from app.models.enums import ProjectStatus, TaskPriority, TaskStatus, UserRole
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
@@ -34,11 +34,23 @@ class EmployeeTaskRow:
 
 
 class DashboardRepository:
+    """Dashboard and workload queries. Archived projects and their tasks are left out."""
+
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    @staticmethod
+    def _in_open_project() -> ColumnElement[bool]:
+        return exists().where(
+            Project.id == Task.project_id,
+            Project.status != ProjectStatus.ARCHIVED,
+        )
+
     def get_project_count(self, organization_id: int) -> int:
-        stmt = select(func.count(Project.id)).where(Project.organization_id == organization_id)
+        stmt = select(func.count(Project.id)).where(
+            Project.organization_id == organization_id,
+            Project.status != ProjectStatus.ARCHIVED,
+        )
         return int(self.db.scalar(stmt) or 0)
 
     def get_task_aggregates(self, organization_id: int, today: date) -> TaskAggregates:
@@ -85,7 +97,7 @@ class DashboardRepository:
             overdue_sum.label("overdue"),
             total_est_sum.label("total_est"),
             remaining_est_sum.label("remaining_est"),
-        ).where(Task.organization_id == organization_id)
+        ).where(Task.organization_id == organization_id, self._in_open_project())
 
         row = self.db.execute(stmt).one()
         return TaskAggregates(
@@ -123,7 +135,8 @@ class DashboardRepository:
             .outerjoin(
                 Task,
                 (Task.assignee_id == User.id)
-                & (Task.organization_id == User.organization_id),
+                & (Task.organization_id == User.organization_id)
+                & self._in_open_project(),
             )
             .where(User.organization_id == organization_id)
             .group_by(User.id, User.full_name, User.email, User.role, User.is_active)
@@ -152,6 +165,7 @@ class DashboardRepository:
             .where(
                 Task.organization_id == organization_id,
                 Task.status != TaskStatus.DONE,
+                Project.status != ProjectStatus.ARCHIVED,
             )
             .order_by(
                 case(
@@ -174,7 +188,10 @@ class DashboardRepository:
     def get_org_projects_basic(self, organization_id: int) -> list[tuple[int, str]]:
         stmt = (
             select(Project.id, Project.name)
-            .where(Project.organization_id == organization_id)
+            .where(
+                Project.organization_id == organization_id,
+                Project.status != ProjectStatus.ARCHIVED,
+            )
             .order_by(Project.name.asc(), Project.id.asc())
         )
         return [(int(pid), str(name)) for pid, name in self.db.execute(stmt).all()]

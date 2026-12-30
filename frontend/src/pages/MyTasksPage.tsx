@@ -53,7 +53,7 @@ export function MyTasksPage() {
   const { data: usersData } = useUsers({ activeOnly: true })
   const users = usersData?.items ?? []
 
-  const { data: projectsData } = useProjects('', 200, 0)
+  const { data: projectsData } = useProjects('', 200, 0, true)
   const projectMap = useMemo(() => {
     const map = new Map<number, string>()
     for (const p of projectsData?.items ?? []) map.set(p.id, p.name)
@@ -315,8 +315,10 @@ export function MyTasksPage() {
                   <select
                     aria-label={`Status for ${task.title}`}
                     value={task.status}
+                    disabled={task.project_is_archived}
+                    title={task.project_is_archived ? 'Project is archived' : undefined}
                     onChange={(e) => handleStatusChange(task, e.target.value as TaskStatus)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none ${
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none disabled:opacity-60 ${
                       task.status === 'done'
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                         : task.status === 'in_progress'

@@ -12,12 +12,14 @@ export function useProjects(
   statusFilter: ProjectStatus | '' = '',
   limit = 50,
   offset = 0,
+  includeArchived = false,
 ) {
   return useQuery({
-    queryKey: ['projects', { status: statusFilter, limit, offset }],
+    queryKey: ['projects', { status: statusFilter, limit, offset, includeArchived }],
     queryFn: () => {
       const params = new URLSearchParams()
       if (statusFilter) params.set('status', statusFilter)
+      if (includeArchived) params.set('include_archived', 'true')
       params.set('limit', String(limit))
       params.set('offset', String(offset))
       return apiRequest<PaginatedResponse<Project>>(`/projects?${params.toString()}`)
@@ -55,6 +57,23 @@ export function useUpdateProject(projectId: number) {
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+export function useSetProjectArchived() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ projectId, archived }: { projectId: number; archived: boolean }) =>
+      apiRequest<Project>(`/projects/${projectId}/${archived ? 'archive' : 'restore'}`, {
+        method: 'POST',
+      }),
+    onSuccess: (_data, { projectId }) => {
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['project', projectId] })
+      queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }

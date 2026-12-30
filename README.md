@@ -142,9 +142,18 @@ frontend/src/
 | Move status of any task in org | No (`403`) | Yes | Yes |
 | Create / edit projects & tasks, delete tasks | No (`403`) | Yes | Yes |
 | Add / remove project members | No (`403`) | Yes | Yes |
+| Archive / restore projects | No (`403`) | Yes | Yes |
 | Delete projects | No (`403`) | No (`403`) | Yes |
 | Add Employee member | No (`403`) | Yes | Yes |
 | Add Manager / Admin, change roles, deactivate/remove members | No (`403`) | No (`403`) | Yes |
+
+### Archived Projects
+Archiving deletes nothing. While a project is archived:
+- It is hidden from the main project list, the dashboard and the workload page, and appears under **Projects → View archived** with who archived it and when.
+- **Existing tasks stay visible but are read-only.** They cannot be edited, moved, reassigned or deleted, and no new tasks can be created (`409 Conflict`).
+- Project details and members are read-only too. An Admin can still delete the project.
+
+Restoring a project makes it Active again and its tasks editable. Projects archived before this feature existed use their last update as the archive date, with no person recorded.
 
 ---
 
@@ -226,10 +235,12 @@ erDiagram
 | `POST` | `/users` | Manager / Admin | Add team member (Managers: Employees only) |
 | `PATCH` | `/users/{id}` | Admin | Update name, role, or `is_active` |
 | `DELETE` | `/users/{id}` | Admin | Remove member (tasks become unassigned) |
-| `GET` | `/projects` | Any | Paginated projects with `status_counts` (`?status=&limit=&offset=`) |
+| `GET` | `/projects` | Any | Paginated projects with `status_counts` (`?status=&include_archived=&limit=&offset=`). Archived projects are left out by default; `?status=archived` lists only them |
 | `POST` | `/projects` | Manager / Admin | Create project |
 | `GET` | `/projects/{id}` | Any | Lightweight project metadata + `status_counts` |
 | `PATCH` | `/projects/{id}` | Manager / Admin | Partial project update |
+| `POST` | `/projects/{id}/archive` | Manager / Admin | Archive a project, recording who and when |
+| `POST` | `/projects/{id}/restore` | Manager / Admin | Restore an archived project as Active |
 | `DELETE` | `/projects/{id}` | Admin | Delete project (cascades to tasks) |
 | `GET` | `/projects/{id}/members` | Any | List project members |
 | `POST` | `/projects/{id}/members` | Manager / Admin | Add a member (owners and assignees are added automatically) |

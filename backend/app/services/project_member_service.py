@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.db.uow import transaction
+from app.models.enums import ProjectStatus
 from app.models.project import Project
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
@@ -25,6 +26,12 @@ class ProjectMemberService:
             raise NotFoundError("Project not found")
         return project
 
+    def _get_editable_project(self, project_id: int, organization_id: int) -> Project:
+        project = self._get_project_or_404(project_id, organization_id)
+        if project.status == ProjectStatus.ARCHIVED:
+            raise ConflictError("Archived projects are read-only. Restore the project first")
+        return project
+
     def list_members(
         self, project_id: int, *, organization_id: int
     ) -> list[ProjectMemberResponse]:
@@ -41,7 +48,7 @@ class ProjectMemberService:
     def add_member(
         self, project_id: int, user_id: int, *, organization_id: int
     ) -> list[ProjectMemberResponse]:
-        self._get_project_or_404(project_id, organization_id)
+        self._get_editable_project(project_id, organization_id)
         user = self.users.get_by_id_in_org(user_id, organization_id)
         if user is None:
             raise NotFoundError(f"User {user_id} not found in organization")
@@ -59,7 +66,7 @@ class ProjectMemberService:
         return self.list_members(project_id, organization_id=organization_id)
 
     def remove_member(self, project_id: int, user_id: int, *, organization_id: int) -> None:
-        project = self._get_project_or_404(project_id, organization_id)
+        project = self._get_editable_project(project_id, organization_id)
         if project.owner_id == user_id:
             raise ConflictError("The project owner cannot be removed from the project")
         if self.tasks.has_open_tasks(

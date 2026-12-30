@@ -23,14 +23,17 @@ class ProjectRepository:
         *,
         organization_id: int,
         status: ProjectStatus | None = None,
+        include_archived: bool = False,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[tuple[Project, ProjectMetrics]], int]:
-        count_stmt = select(func.count(Project.id)).where(
-            Project.organization_id == organization_id
-        )
+        conditions = [Project.organization_id == organization_id]
         if status is not None:
-            count_stmt = count_stmt.where(Project.status == status)
+            conditions.append(Project.status == status)
+        elif not include_archived:
+            conditions.append(Project.status != ProjectStatus.ARCHIVED)
+
+        count_stmt = select(func.count(Project.id)).where(*conditions)
         total = int(self.db.scalar(count_stmt) or 0)
 
         todo_sum = func.coalesce(func.sum(case((Task.status == TaskStatus.TODO, 1), else_=0)), 0)
@@ -63,15 +66,13 @@ class ProjectRepository:
                 (Task.project_id == Project.id)
                 & (Task.organization_id == Project.organization_id),
             )
-            .where(Project.organization_id == organization_id)
-            .options(joinedload(Project.owner))
+            .where(*conditions)
+            .options(joinedload(Project.owner), joinedload(Project.archived_by))
             .group_by(Project.id)
             .order_by(Project.created_at.desc(), Project.id.desc())
             .limit(limit)
             .offset(offset)
         )
-        if status is not None:
-            stmt = stmt.where(Project.status == status)
 
         rows = self.db.execute(stmt).all()
         items = [
@@ -95,7 +96,7 @@ class ProjectRepository:
         stmt = (
             select(Project)
             .where(Project.id == project_id, Project.organization_id == organization_id)
-            .options(joinedload(Project.owner))
+            .options(joinedload(Project.owner), joinedload(Project.archived_by))
         )
         return self.db.scalar(stmt)
 

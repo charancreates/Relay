@@ -17,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.enums import TaskPriority, TaskStatus
+from app.models.enums import ProjectStatus, TaskPriority, TaskStatus
 from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
@@ -104,3 +104,7 @@ class Task(TimestampMixin, Base):
         passive_deletes=True,
         order_by="TaskActivity.created_at.desc(), TaskActivity.id.desc()",
     )
+
+    @property
+    def project_is_archived(self) -> bool:
+        return self.project.status == ProjectStatus.ARCHIVED

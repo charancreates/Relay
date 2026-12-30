@@ -141,7 +141,7 @@ export function TasksPage() {
     [projectFilter, statusFilter, priorityFilter, assigneeFilter, debouncedSearch, sortOption, page],
   )
 
-  const { data: projectsData } = useProjects('', 200, 0)
+  const { data: projectsData } = useProjects('', 200, 0, true)
   const projects = projectsData?.items ?? []
   const projectMap = useMemo(() => {
     const map = new Map<number, string>()
@@ -364,7 +364,9 @@ export function TasksPage() {
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {tasks.map((task) => {
-                    const canChangeStatus = isManagerOrAdmin || task.assignee_id === user?.id
+                    const canChangeStatus =
+                      !task.project_is_archived &&
+                      (isManagerOrAdmin || task.assignee_id === user?.id)
                     const overdue = isTaskOverdue(task)
                     const dueSoon = isTaskDueSoon(task)
                     const projectName = projectMap.get(task.project_id) ?? `Project #${task.project_id}`
@@ -470,7 +472,9 @@ export function TasksPage() {
                             className="px-4 py-3.5 text-right whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="inline-flex items-center gap-1">
+                            <div
+                              className={`inline-flex items-center gap-1 ${task.project_is_archived ? 'hidden' : ''}`}
+                            >
                               <button
                                 type="button"
                                 onClick={() => setEditingTask(task)}

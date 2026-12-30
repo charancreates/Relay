@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { PROJECT_STATUSES, PROJECT_STATUS_LABELS } from '../lib/format'
+import { EDITABLE_PROJECT_STATUSES, PROJECT_STATUS_LABELS } from '../lib/format'
 import type { Project, ProjectCreatePayload, ProjectStatus, UserSummary } from '../types/api'
 import { Modal } from './Modal'
 
@@ -121,7 +121,7 @@ export function ProjectFormModal({
               onChange={(e) => setStatus(e.target.value as ProjectStatus)}
               className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
             >
-              {PROJECT_STATUSES.map((s) => (
+              {EDITABLE_PROJECT_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {PROJECT_STATUS_LABELS[s]}
                 </option>

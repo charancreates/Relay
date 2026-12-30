@@ -57,7 +57,7 @@ class TaskRepository:
         count_stmt = select(func.count()).select_from(base_stmt.subquery())
         total = int(self.db.scalar(count_stmt) or 0)
 
-        items_stmt = base_stmt.options(joinedload(Task.assignee))
+        items_stmt = base_stmt.options(joinedload(Task.assignee), joinedload(Task.project))
 
         if sort_by == TaskSortBy.PRIORITY:
             sort_expr = case(
@@ -104,7 +104,7 @@ class TaskRepository:
         stmt = (
             select(Task)
             .where(Task.id == task_id, Task.organization_id == organization_id)
-            .options(joinedload(Task.assignee))
+            .options(joinedload(Task.assignee), joinedload(Task.project))
         )
         return self.db.scalar(stmt)
 
