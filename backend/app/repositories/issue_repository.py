@@ -85,6 +85,10 @@ class IssueRepository:
             setattr(issue, field, value)
         self.db.flush()
 
+    def delete(self, issue: Issue) -> None:
+        self.db.delete(issue)
+        self.db.flush()
+
     def record(
         self,
         issue: Issue,
