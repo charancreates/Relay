@@ -56,6 +56,29 @@ def test_tasks_crud_clear_assignee_and_activity_log(client, manager_headers, ali
     assert client.get(f"/api/v1/tasks/{task_id}", headers=manager_headers).status_code == 404
 
 
+def test_archived_project_rejects_new_tasks(client, manager_headers):
+    project_id = _create_project(client, manager_headers)
+    payload = {"title": "Late addition", "project_id": project_id}
+
+    def set_project_status(status: str) -> None:
+        res = client.patch(
+            f"/api/v1/projects/{project_id}",
+            headers=manager_headers,
+            json={"status": status},
+        )
+        assert res.status_code == 200
+
+    set_project_status("archived")
+    blocked = client.post("/api/v1/tasks", headers=manager_headers, json=payload)
+    assert blocked.status_code == 409
+    listed = client.get(f"/api/v1/tasks?project_id={project_id}", headers=manager_headers)
+    assert listed.json()["total"] == 0
+
+    set_project_status("active")
+    allowed = client.post("/api/v1/tasks", headers=manager_headers, json=payload)
+    assert allowed.status_code == 201
+
+
 def test_task_status_patch_rbac(client, admin_headers, manager_headers, alice_headers, bob_headers, users):
     project_id = _create_project(client, manager_headers)
     task = client.post(
