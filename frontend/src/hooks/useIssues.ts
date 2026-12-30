@@ -76,6 +76,18 @@ export function useUpdateIssue() {
   })
 }
 
+export function useDeleteIssue() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (issueId: number) => apiRequest<void>(`/issues/${issueId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['issues'] })
+      // Notifications about it no longer link to an issue.
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+  })
+}
+
 export function useIssueComments(issueId: number) {
   return useQuery({
     queryKey: commentsKey(issueId),

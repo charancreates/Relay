@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_admin
 from app.db.session import get_db
 from app.models.enums import IssueSeverity, IssueStatus
 from app.models.issue import Issue, IssueActivity, IssueComment
@@ -62,6 +62,16 @@ def update_issue(
     current_user: User = Depends(get_current_user),
 ) -> Issue:
     return IssueService(db).update_issue(issue_id, payload, current_user=current_user)
+
+
+@router.delete("/{issue_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_issue(
+    issue_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+) -> Response:
+    IssueService(db).delete_issue(issue_id, organization_id=current_user.organization_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{issue_id}/activity", response_model=list[IssueActivityResponse])

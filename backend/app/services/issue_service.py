@@ -194,6 +194,12 @@ class IssueService:
                 self._notify_assignee(issue, current_user)
         return self._get_or_404(issue_id, org_id)
 
+    def delete_issue(self, issue_id: int, *, organization_id: int) -> None:
+        issue = self._get_or_404(issue_id, organization_id)
+        self._ensure_not_archived(issue)
+        with transaction(self.db):
+            self.issues.delete(issue)
+
     @staticmethod
     def _describe(issue: Issue, field: str) -> str | None:
         """The value to keep in the history: names for people and tasks, not their ids."""
