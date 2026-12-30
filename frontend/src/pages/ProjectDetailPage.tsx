@@ -10,6 +10,7 @@ import {
   Inbox,
   Loader2,
   MoreHorizontal,
+  Paperclip,
   Pencil,
   Plus,
   RotateCcw,
@@ -18,15 +19,18 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
+import { AttachmentList } from '../components/AttachmentList'
 import { ProjectStatusBadge } from '../components/Badges'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { KanbanBoard } from '../components/KanbanBoard'
+import { Modal } from '../components/Modal'
 import { ProjectFormModal } from '../components/ProjectFormModal'
 import { ProjectMembersModal } from '../components/ProjectMembersModal'
 import { TaskDetailDrawer } from '../components/TaskDetailDrawer'
 import { TaskFormModal } from '../components/TaskFormModal'
 import { TaskTable } from '../components/TaskTable'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useAttachments } from '../hooks/useAttachments'
 import { useMoveTask, useProjectBoard } from '../hooks/useProjectBoard'
 import { useProjectMembers } from '../hooks/useProjectMembers'
 import {
@@ -141,6 +145,7 @@ export function ProjectDetailPage() {
   }, [debouncedSearch, searchParams, updateParam])
 
   const [editProjectOpen, setEditProjectOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false)
   const [archiveProjectOpen, setArchiveProjectOpen] = useState(false)
@@ -207,6 +212,7 @@ export function ProjectDetailPage() {
     [priorityFilter, assigneeFilter, debouncedSearch],
   )
   const board = useProjectBoard(projectId, boardFilters, isKanban)
+  const { data: files } = useAttachments({ project_id: projectId })
   const { data: members } = useProjectMembers(projectId)
   const { data: usersData } = useUsers({ activeOnly: true })
   const users = usersData?.items ?? []
@@ -362,6 +368,14 @@ export function ProjectDetailPage() {
             >
               <Users className="h-3.5 w-3.5 text-stone-500" />
               Members{members ? ` (${members.length})` : ''}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilesOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:bg-stone-50"
+            >
+              <Paperclip className="h-3.5 w-3.5 text-stone-500" />
+              Files{files ? ` (${files.length})` : ''}
             </button>
             {canEdit && (
               <>
@@ -718,6 +732,17 @@ export function ProjectDetailPage() {
         canManage={canEdit}
         onClose={() => setMembersOpen(false)}
       />
+
+      <Modal
+        open={filesOpen}
+        onClose={() => setFilesOpen(false)}
+        title="Project Files"
+        description="Files about the whole project. Files on a task are in its details."
+      >
+        <div className="max-h-[65vh] overflow-y-auto">
+          <AttachmentList projectId={projectId} isReadOnly={isArchived} />
+        </div>
+      </Modal>
 
       <ConfirmModal
         open={archiveProjectOpen}

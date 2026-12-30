@@ -97,6 +97,12 @@ export function formatEstimate(hours: number | null | undefined, emptyLabel = 'N
   return `${wholeHours}h ${mins}m`
 }
 
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export function exportTasksCsv(tasks: Task[], filename: string): void {
   const headers = [
     'ID',
@@ -125,7 +131,10 @@ export function exportTasksCsv(tasks: Task[], filename: string): void {
       .join(','),
   )
   const csv = [headers.join(','), ...rows].join('\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), filename)
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

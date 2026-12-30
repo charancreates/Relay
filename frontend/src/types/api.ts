@@ -281,3 +281,14 @@ export interface Comment {
   author: UserSummary | null
   created_at: string
 }
+
+export interface Attachment {
+  id: number
+  project_id: number
+  task_id: number | null
+  file_name: string
+  content_type: string
+  size_bytes: number
+  uploaded_by: UserSummary | null
+  created_at: string
+}

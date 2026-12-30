@@ -22,6 +22,7 @@ import {
   TASK_STATUSES,
 } from '../lib/format'
 import type { Task, TaskActivity, TaskStatus } from '../types/api'
+import { AttachmentList } from './AttachmentList'
 import { PriorityBadge, TaskStatusBadge } from './Badges'
 import { TaskComments } from './TaskComments'
 
@@ -238,6 +239,13 @@ export function TaskDetailDrawer({
               {task.description || 'No description provided.'}
             </p>
           </section>
+
+          <AttachmentList
+            key={`files-${task.id}`}
+            projectId={task.project_id}
+            taskId={task.id}
+            isReadOnly={isReadOnly}
+          />
 
           <TaskComments key={task.id} taskId={task.id} isReadOnly={isReadOnly} />
 
