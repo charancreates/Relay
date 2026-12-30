@@ -1,3 +1,4 @@
+from app.models.attachment import Attachment
 from app.models.enums import (
     NotificationType,
     ProjectStatus,
@@ -18,6 +19,7 @@ from app.models.task_comment import TaskComment
 from app.models.user import User
 
 __all__ = [
+    "Attachment",
     "Notification",
     "NotificationType",
     "Organization",
