@@ -1,43 +1,31 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
+  useOpenNotification,
   useUnreadNotificationCount,
 } from '../hooks/useNotifications'
 import { formatRelativeTime, getInitials } from '../lib/format'
 import { useToast } from '../lib/toast'
-import type { AppNotification } from '../types/api'
 
 const PAGE_SIZE = 20
 
-function getNotificationLink(notification: AppNotification): string {
-  const project = `/projects/${notification.project_id}`
-  if (notification.issue_id) return `${project}?tab=issues&issue=${notification.issue_id}`
-  return notification.task_id ? `${project}?task=${notification.task_id}` : project
-}
-
 export function NotificationsPage() {
-  const navigate = useNavigate()
   const { showToast } = useToast()
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [page, setPage] = useState(0)
 
   const { data, isLoading, isError } = useNotifications(unreadOnly, PAGE_SIZE, page * PAGE_SIZE)
   const unreadCount = useUnreadNotificationCount()
+  const openNotification = useOpenNotification()
   const markRead = useMarkNotificationRead()
   const markAllRead = useMarkAllNotificationsRead()
 
   const notifications = data?.items ?? []
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
   const showError = (error: Error) => showToast(error.message, 'error')
-
-  const handleOpen = (notification: AppNotification) => {
-    if (!notification.read_at) markRead.mutate(notification.id)
-    navigate(getNotificationLink(notification))
-  }
 
   return (
     <div className="space-y-6">
@@ -120,7 +108,7 @@ export function NotificationsPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleOpen(notification)}
+                  onClick={() => openNotification(notification)}
                   className="min-w-0 flex-1 text-left"
                 >
                   <span

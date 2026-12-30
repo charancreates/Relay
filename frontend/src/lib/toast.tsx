@@ -1,16 +1,18 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
-import { AlertCircle, CheckCircle2, X } from 'lucide-react'
+import { AlertCircle, Bell, CheckCircle2, X } from 'lucide-react'
 
-type ToastType = 'success' | 'error'
+type ToastType = 'success' | 'error' | 'info'
 
 interface ToastItem {
   id: number
   type: ToastType
   message: string
+  onClick?: () => void
 }
 
 interface ToastContextValue {
-  showToast: (message: string, type?: ToastType) => void
+  /** With `onClick`, the message is a button and stays on screen longer. */
+  showToast: (message: string, type?: ToastType, onClick?: () => void) => void
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null)
@@ -24,10 +26,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const showToast = useCallback(
-    (message: string, type: ToastType = 'success') => {
+    (message: string, type: ToastType = 'success', onClick?: () => void) => {
       const id = nextId++
-      setToasts((prev) => [...prev, { id, type, message }])
-      window.setTimeout(() => dismiss(id), 3500)
+      setToasts((prev) => [...prev, { id, type, message, onClick }])
+      window.setTimeout(() => dismiss(id), onClick ? 8000 : 3500)
     },
     [dismiss],
   )
@@ -45,15 +47,32 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={`pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-sm ${
               toast.type === 'error'
                 ? 'border-rose-200 bg-rose-50/95 text-rose-800'
-                : 'border-emerald-200 bg-emerald-50/95 text-emerald-800'
+                : toast.type === 'info'
+                  ? 'border-stone-200 bg-white text-stone-900'
+                  : 'border-emerald-200 bg-emerald-50/95 text-emerald-800'
             }`}
           >
             {toast.type === 'error' ? (
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            ) : toast.type === 'info' ? (
+              <Bell className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />
             ) : (
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             )}
-            <span className="flex-1">{toast.message}</span>
+            {toast.onClick ? (
+              <button
+                type="button"
+                onClick={() => {
+                  dismiss(toast.id)
+                  toast.onClick?.()
+                }}
+                className="min-w-0 flex-1 text-left break-words hover:text-orange-700"
+              >
+                {toast.message}
+              </button>
+            ) : (
+              <span className="flex-1">{toast.message}</span>
+            )}
             <button
               type="button"
               onClick={() => dismiss(toast.id)}
