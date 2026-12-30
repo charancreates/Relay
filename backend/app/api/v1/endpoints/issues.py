@@ -107,7 +107,7 @@ def add_issue_comment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> IssueComment:
-    return IssueService(db).add_comment(issue_id, payload.body, current_user=current_user)
+    return IssueService(db).add_comment(issue_id, payload, current_user=current_user)
 
 
 @router.delete("/{issue_id}/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)

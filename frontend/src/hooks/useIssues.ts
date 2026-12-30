@@ -8,6 +8,7 @@ import {
 import { apiRequest } from '../lib/api'
 import type {
   Comment,
+  CommentCreatePayload,
   Issue,
   IssueActivity,
   IssueCreatePayload,
@@ -98,8 +99,8 @@ export function useIssueComments(issueId: number) {
 export function useAddIssueComment(issueId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: string) =>
-      apiRequest<Comment>(`/issues/${issueId}/comments`, { method: 'POST', body: { body } }),
+    mutationFn: (body: CommentCreatePayload) =>
+      apiRequest<Comment>(`/issues/${issueId}/comments`, { method: 'POST', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(issueId) }),
   })
 }

@@ -12,6 +12,7 @@ from app.repositories.notification_repository import NotificationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.notification import NotificationResponse
+from app.services.mentions import find_mentioned_user_ids
 
 TASK_STATUS_LABELS = {
     TaskStatus.TODO: "To Do",
@@ -90,6 +91,42 @@ class NotificationService:
             ),
             project_id=task.project_id,
             task_id=task.id,
+        )
+
+    def comment_added(
+        self,
+        body: str,
+        *,
+        actor: User,
+        reply_to_id: int | None,
+        subject: str,
+        project_id: int,
+        task_id: int | None = None,
+        issue_id: int | None = None,
+    ) -> None:
+        """Tell the people mentioned, and the author of the comment being answered."""
+        mentioned = (
+            find_mentioned_user_ids(body, self.users.list_active(actor.organization_id))
+            if "@" in body
+            else set()
+        )
+        self.notify(
+            mentioned - {reply_to_id},
+            actor=actor,
+            type=NotificationType.MENTIONED,
+            message=f"{actor.full_name} mentioned you in a comment on {subject}",
+            project_id=project_id,
+            task_id=task_id,
+            issue_id=issue_id,
+        )
+        self.notify(
+            [reply_to_id],
+            actor=actor,
+            type=NotificationType.COMMENT_REPLY,
+            message=f"{actor.full_name} replied to your comment on {subject}",
+            project_id=project_id,
+            task_id=task_id,
+            issue_id=issue_id,
         )
 
     def list_notifications(

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import IssueSeverity, IssueStatus, TaskActivityAction
 from app.models.issue import Issue, IssueActivity, IssueComment
+from app.repositories.comment_threads import remove_comment
 
 FINISHED_STATUSES = (IssueStatus.RESOLVED, IssueStatus.CLOSED)
 
@@ -143,20 +144,23 @@ class IssueRepository:
             IssueComment.id == comment_id,
             IssueComment.issue_id == issue_id,
             IssueComment.organization_id == organization_id,
+            IssueComment.is_deleted.is_(False),
         )
         return self.db.scalar(stmt)
 
-    def add_comment(self, issue: Issue, *, author_id: int, body: str) -> IssueComment:
+    def add_comment(
+        self, issue: Issue, *, author_id: int, body: str, parent_id: int | None
+    ) -> IssueComment:
         comment = IssueComment(
             issue_id=issue.id,
             organization_id=issue.organization_id,
             author_id=author_id,
             body=body,
+            parent_id=parent_id,
         )
         self.db.add(comment)
         self.db.flush()
         return comment
 
     def delete_comment(self, comment: IssueComment) -> None:
-        self.db.delete(comment)
-        self.db.flush()
+        remove_comment(self.db, comment)
