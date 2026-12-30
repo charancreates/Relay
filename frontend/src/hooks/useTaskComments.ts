@@ -1,0 +1,30 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiRequest } from '../lib/api'
+import type { Comment } from '../types/api'
+
+const commentsKey = (taskId: number) => ['task-comments', taskId]
+
+export function useTaskComments(taskId: number) {
+  return useQuery({
+    queryKey: commentsKey(taskId),
+    queryFn: () => apiRequest<Comment[]>(`/tasks/${taskId}/comments`),
+  })
+}
+
+export function useAddTaskComment(taskId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: string) =>
+      apiRequest<Comment>(`/tasks/${taskId}/comments`, { method: 'POST', body: { body } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(taskId) }),
+  })
+}
+
+export function useDeleteTaskComment(taskId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (commentId: number) =>
+      apiRequest<void>(`/tasks/${taskId}/comments/${commentId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(taskId) }),
+  })
+}
