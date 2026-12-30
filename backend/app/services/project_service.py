@@ -5,6 +5,7 @@ from app.db.uow import transaction
 from app.models.enums import ProjectStatus, TaskStatus
 from app.models.project import Project
 from app.models.user import User
+from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectMetrics, ProjectRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
@@ -24,6 +25,7 @@ class ProjectService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.projects = ProjectRepository(db)
+        self.members = ProjectMemberRepository(db)
         self.users = UserRepository(db)
 
     def _validate_owner(
@@ -102,6 +104,11 @@ class ProjectService:
                 owner_id=owner_id,
                 organization_id=current_user.organization_id,
             )
+            self.members.add(
+                project_id=project.id,
+                user_id=owner_id,
+                organization_id=current_user.organization_id,
+            )
 
         reloaded = self._get_or_404(project.id, current_user.organization_id)
         return self.to_response(reloaded, _zero_metrics())
@@ -126,6 +133,12 @@ class ProjectService:
         if changes:
             with transaction(self.db):
                 self.projects.update(project, changes)
+                if changes.get("owner_id") is not None:
+                    self.members.add(
+                        project_id=project.id,
+                        user_id=changes["owner_id"],
+                        organization_id=organization_id,
+                    )
 
         reloaded = self._get_or_404(project_id, organization_id)
         metrics = self.projects.get_metrics(reloaded.id, organization_id)

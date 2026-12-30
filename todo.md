@@ -48,7 +48,9 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [x] chore/ci-and-pr-template: PR checks for backend tests, migrations and frontend build, plus a PR template.
 
-[ ] fix/block-tasks-in-archived-projects: refuse new tasks in archived projects, then cherry-pick the fix to main.
+[x] fix/block-tasks-in-archived-projects: refuse new tasks in archived projects.
+
+[ ] Cherry-pick the archived-project fix to main through its own PR.
 
 [ ] feature/project-members: project members table, filled from existing owners and assignees.
 
@@ -70,7 +72,7 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 Phase 7: Git Evaluation Evidence
 
-[ ] Protect main and develop (PR and passing checks required).
+[x] Protect main and develop (PR and passing checks required).
 
 [ ] Sync a feature branch with develop, and resolve a real merge conflict.
 

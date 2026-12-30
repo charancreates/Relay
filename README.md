@@ -141,6 +141,7 @@ frontend/src/
 | Move status of own assigned task | Yes | Yes | Yes |
 | Move status of any task in org | No (`403`) | Yes | Yes |
 | Create / edit projects & tasks, delete tasks | No (`403`) | Yes | Yes |
+| Add / remove project members | No (`403`) | Yes | Yes |
 | Delete projects | No (`403`) | No (`403`) | Yes |
 | Add Employee member | No (`403`) | Yes | Yes |
 | Add Manager / Admin, change roles, deactivate/remove members | No (`403`) | No (`403`) | Yes |
@@ -156,6 +157,8 @@ erDiagram
     ORGANIZATIONS ||--o{ TASKS : scopes
     USERS ||--o{ PROJECTS : owns_optional
     PROJECTS ||--o{ TASKS : contains
+    PROJECTS ||--o{ PROJECT_MEMBERS : has
+    USERS ||--o{ PROJECT_MEMBERS : joins
     USERS ||--o{ TASKS : assigned_optional
     TASKS ||--o{ TASK_ACTIVITIES : logs
     USERS ||--o{ TASK_ACTIVITIES : acts_optional
@@ -228,6 +231,9 @@ erDiagram
 | `GET` | `/projects/{id}` | Any | Lightweight project metadata + `status_counts` |
 | `PATCH` | `/projects/{id}` | Manager / Admin | Partial project update |
 | `DELETE` | `/projects/{id}` | Admin | Delete project (cascades to tasks) |
+| `GET` | `/projects/{id}/members` | Any | List project members |
+| `POST` | `/projects/{id}/members` | Manager / Admin | Add a member (owners and assignees are added automatically) |
+| `DELETE` | `/projects/{id}/members/{user_id}` | Manager / Admin | Remove a member (not the owner, or anyone with unfinished tasks) |
 | `GET` | `/tasks` | Any | Paginated search/filter/sort (`project_id`, `status`, `priority`, `assignee_id`, `unassigned`, `search`, `sort_by`, `sort_order`, `limit`, `offset`) |
 | `POST` | `/tasks` | Manager / Admin | Create task + initial activity record |
 | `GET` | `/tasks/{id}` | Any | Single task details |

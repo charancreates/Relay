@@ -7,6 +7,8 @@ from app.models.enums import ProjectStatus
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
+from app.schemas.project_member import ProjectMemberCreate, ProjectMemberResponse
+from app.services.project_member_service import ProjectMemberService
 from app.services.project_service import ProjectService
 
 router = APIRouter()
@@ -71,6 +73,51 @@ def delete_project(
 ) -> Response:
     ProjectService(db).delete_project(
         project_id,
+        organization_id=current_user.organization_id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{project_id}/members", response_model=list[ProjectMemberResponse])
+def list_project_members(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[ProjectMemberResponse]:
+    return ProjectMemberService(db).list_members(
+        project_id,
+        organization_id=current_user.organization_id,
+    )
+
+
+@router.post(
+    "/{project_id}/members",
+    response_model=list[ProjectMemberResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def add_project_member(
+    project_id: int,
+    payload: ProjectMemberCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manager_or_admin),
+) -> list[ProjectMemberResponse]:
+    return ProjectMemberService(db).add_member(
+        project_id,
+        payload.user_id,
+        organization_id=current_user.organization_id,
+    )
+
+
+@router.delete("/{project_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_project_member(
+    project_id: int,
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manager_or_admin),
+) -> Response:
+    ProjectMemberService(db).remove_member(
+        project_id,
+        user_id,
         organization_id=current_user.organization_id,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
