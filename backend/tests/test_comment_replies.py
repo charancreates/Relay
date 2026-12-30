@@ -93,3 +93,20 @@ def test_reply_must_answer_a_comment_in_the_same_place(
         comments_url, headers=alice_headers, json={"body": "Wrong", "parent_id": foreign["id"]}
     )
     assert res.status_code == 404
+
+
+def test_notifications_show_the_start_of_the_comment(
+    client, comments_url, alice_headers, bob_headers, users
+):
+    top = _comment(client, comments_url, alice_headers, f"@{users['bob'].full_name}  is it\n\ndone?")
+    _comment(client, comments_url, bob_headers, "https://example.com/" + "x" * 300, top["id"])
+
+    def newest_excerpt(headers) -> str:
+        items = client.get("/api/v1/notifications", headers=headers).json()["items"]
+        return items[0]["excerpt"]
+
+    assert newest_excerpt(bob_headers) == f"@{users['bob'].full_name} is it done?"
+    long_reply = newest_excerpt(alice_headers)
+    assert long_reply.startswith("https://example.com/xxx")
+    assert long_reply.endswith("x...")
+    assert len(long_reply) == 140

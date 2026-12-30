@@ -22,6 +22,17 @@ TASK_STATUS_LABELS = {
 }
 
 
+EXCERPT_LENGTH = 140
+
+
+def _make_excerpt(body: str) -> str:
+    """The start of a comment on one line."""
+    text = " ".join(body.split())
+    if len(text) <= EXCERPT_LENGTH:
+        return text
+    return text[: EXCERPT_LENGTH - 3].rstrip() + "..."
+
+
 class NotificationService:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -38,6 +49,7 @@ class NotificationService:
         project_id: int,
         task_id: int | None = None,
         issue_id: int | None = None,
+        excerpt: str | None = None,
     ) -> None:
         """Save one notification per person.
 
@@ -58,6 +70,7 @@ class NotificationService:
                     project_id=project_id,
                     task_id=task_id,
                     issue_id=issue_id,
+                    excerpt=excerpt,
                 )
                 for user_id in active_ids
             ]
@@ -110,6 +123,7 @@ class NotificationService:
             if "@" in body
             else set()
         )
+        excerpt = _make_excerpt(body)
         self.notify(
             mentioned - {reply_to_id},
             actor=actor,
@@ -118,6 +132,7 @@ class NotificationService:
             project_id=project_id,
             task_id=task_id,
             issue_id=issue_id,
+            excerpt=excerpt,
         )
         self.notify(
             [reply_to_id],
@@ -127,6 +142,7 @@ class NotificationService:
             project_id=project_id,
             task_id=task_id,
             issue_id=issue_id,
+            excerpt=excerpt,
         )
 
     def list_notifications(
