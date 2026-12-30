@@ -156,6 +156,7 @@ frontend/src/
 | Upload files | Project members | Yes | Yes |
 | Delete a file | Uploader | Yes | Yes |
 | Delete other people's comments | No (`403`) | Yes | Yes |
+| Delete issues | No (`403`) | No (`403`) | Yes |
 | Delete projects | No (`403`) | No (`403`) | Yes |
 | Add Employee member | No (`403`) | Yes | Yes |
 | Add Manager / Admin, change roles, deactivate/remove members | No (`403`) | No (`403`) | Yes |
@@ -368,6 +369,7 @@ erDiagram
 | `POST` | `/issues` | Project member / Manager / Admin | Raise an issue |
 | `GET` | `/issues/{id}` | Any | Single issue |
 | `PATCH` | `/issues/{id}` | Reporter / Assignee / Manager / Admin | Edit, assign, close or reopen |
+| `DELETE` | `/issues/{id}` | Admin | Delete an issue with its comments and history |
 | `GET` | `/issues/{id}/activity` | Any | Issue history, newest first |
 | `GET` | `/issues/{id}/comments` | Any | Issue comments, oldest first |
 | `POST` | `/issues/{id}/comments` | Any | Add a comment. `@Full Name` notifies that person |
