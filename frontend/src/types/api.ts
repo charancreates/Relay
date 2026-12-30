@@ -319,3 +319,14 @@ export type IssueCreatePayload = IssueFormValues & { project_id: number }
 export type IssueUpdatePayload = Partial<IssueFormValues> & { status?: IssueStatus }
 
 export type IssueActivity = Omit<TaskActivity, 'task_id'>
+
+export interface Attachment {
+  id: number
+  project_id: number
+  task_id: number | null
+  file_name: string
+  content_type: string
+  size_bytes: number
+  uploaded_by: UserSummary | null
+  created_at: string
+}

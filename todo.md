@@ -64,9 +64,9 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [x] feature/issues: assignee, severity, status, reopening, optional task link, comments, activity history, and notifications.
 
-[ ] feature/attachments: image and PDF upload, preview, download and delete for projects and tasks.
+[x] feature/attachments: image and PDF upload, preview, download and delete for projects and tasks.
 
-[ ] docs/api-documentation: README, permissions table and database diagram.
+[x] docs/api-documentation: README, permissions table and database diagram.
 
 [ ] Release PR from develop into main.
 
@@ -74,8 +74,8 @@ Phase 7: Git Evaluation Evidence
 
 [x] Protect main and develop (PR and passing checks required).
 
-[ ] Sync a feature branch with develop, and resolve a real merge conflict.
+[x] Sync a feature branch with develop, and resolve a real merge conflict.
 
-[ ] Revert an incorrect commit through a PR.
+[x] Revert an incorrect commit through a PR.
 
 [ ] Review another developer's PR, and address feedback on one of mine.

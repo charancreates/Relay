@@ -8,6 +8,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
+from app.core.file_storage import delete_file
 from app.db.uow import transaction
 from app.models.enums import (
     ProjectStatus,
@@ -21,6 +22,7 @@ from app.models.enums import (
 from app.models.task import Task
 from app.models.task_activity import TaskActivity
 from app.models.user import User
+from app.repositories.attachment_repository import AttachmentRepository
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_activity_repository import TaskActivityRepository
@@ -52,6 +54,7 @@ class TaskService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.tasks = TaskRepository(db)
+        self.attachments = AttachmentRepository(db)
         self.activities = TaskActivityRepository(db)
         self.projects = ProjectRepository(db)
         self.members = ProjectMemberRepository(db)
@@ -381,5 +384,10 @@ class TaskService:
 
     def delete_task(self, task_id: int, *, organization_id: int) -> None:
         task = self._get_editable_or_404(task_id, organization_id)
+        storage_keys = self.attachments.list_storage_keys(
+            project_id=task.project_id, task_id=task.id
+        )
         with transaction(self.db):
             self.tasks.delete(task)
+        for key in storage_keys:
+            delete_file(key)

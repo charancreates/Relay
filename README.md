@@ -14,6 +14,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
 - **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`.
 - **Issues:** Project members can raise issues with a severity, an assignee and an optional related task, and move them through `Open`, `In Progress`, `Resolved` and `Closed`. Finished issues can be reopened. Each issue has comments with mentions and a history of every change.
+- **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Images can be previewed, and everyone in the organization can download. The server checks the real content of each file and stores it under a random name.
 - **Notifications:** Unread count in the sidebar (refreshed every 30 seconds), full history, and mark one or all as read. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people are told too, project members hear about new issues, and assignees about issues given to them. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
@@ -106,6 +107,7 @@ docker compose -f docker-compose.prod.yml exec api python -m app.db.seed
 
 - Runs `alembic upgrade head` automatically before starting Uvicorn as a non-root user.
 - Demo data is **not** seeded automatically on production startup (by design) — either sign up at `/register` or run the seed command above.
+- Uploaded files are kept in the `uploads` volume, so they survive rebuilds. Back it up together with the database.
 - Builds the React SPA into Nginx with gzip compression, basic security headers, SPA fallback, and `/api/` reverse proxy.
 - Both `backend/.dockerignore` and `frontend/.dockerignore` exclude local `.venv/`, `node_modules/`, `dist/`, caches, and `.env*` files so Linux builds stay fast and native binaries aren't overwritten.
 
@@ -115,9 +117,9 @@ docker compose -f docker-compose.prod.yml exec api python -m app.db.seed
 
 ```text
 backend/app/
-  core/          # Settings (fail-fast prod SECRET_KEY), security, domain exceptions, request-ID logging
+  core/          # Settings (fail-fast prod SECRET_KEY), security, domain exceptions, file storage, request-ID logging
   db/            # SQLAlchemy Base, SessionLocal, Unit of Work transaction(), idempotent seed
-  models/        # ORM entities (Organization, User, Project, Task, TaskActivity) + enums/mixins
+  models/        # ORM entities (Organization, User, Project, Task, Issue, Attachment, Notification, ...) + enums/mixins
   schemas/       # Pydantic v2 contracts, trimmed string constraints, PaginatedResponse[T]
   repositories/  # Pure persistence queries (flush only, never commit; escaped LIKE; pagination)
   services/      # Business rules, RBAC guards, transaction boundaries, atomic activity recording
@@ -126,8 +128,8 @@ backend/app/
 frontend/src/
   lib/           # API client (structured error parsing), auth hydration fix, toast, format/CSV helpers
   hooks/         # TanStack Query hooks (keepPreviousData, scoped optimistic updates) + debounce hook
-  components/    # Layout, Badges, accessible Modal/ConfirmModal, ErrorBoundary, KanbanBoard, TaskTable, TaskDetailDrawer
-  pages/         # Lazy-loaded route pages (Dashboard, Projects, ProjectDetail, Team, Login, Register)
+  components/    # Layout, Badges, accessible Modal/ConfirmModal, ErrorBoundary, KanbanBoard, TaskTable, task and issue drawers, comments, files
+  pages/         # Lazy-loaded route pages (Dashboard, Projects, ProjectDetail, Notifications, Team, Login, Register)
 ```
 
 ### Key Engineering Decisions & Trade-offs
@@ -135,7 +137,7 @@ frontend/src/
 2. **Database-Enforced Multi-Tenancy:** Both `projects` and `tasks` carry `organization_id` and composite foreign keys referencing `(id, organization_id)` with PostgreSQL 15+ column-list `ON DELETE SET NULL (assignee_id)` / `ON DELETE SET NULL (owner_id)`. Even a bug in Python cannot link a task to another organization's project or assignee.
 3. **Domain Exceptions + Structured Error Envelope:** Services raise transport-agnostic `DomainError` subclasses (`NotFoundError`, `ConflictError`, `ForbiddenError`, `ValidationError`), mapped centrally in `app/main.py` to `{ "detail": ..., "error": { "code", "message", "request_id" } }` with `X-Request-ID` headers.
 4. **Bearer JWT vs. HttpOnly Cookies (Trade-off):** Relay uses Bearer JWTs so Postman, `curl`, and Swagger UI work seamlessly out of the box. Production deployments should keep `SECRET_KEY` strong (enforced at startup) and note that moving to `HttpOnly; SameSite=Lax; Secure` cookies + CSRF tokens further mitigates XSS token theft in browser-only deployments.
-5. **UI Label Alignment:** Internal enum uses `done` while the UI renders **Completed** to match product requirements cleanly (`Todo`, `In Progress`, `Completed`).
+5. **UI Label Alignment:** Internal enum uses `done` while the UI renders **Completed** to match product requirements cleanly (`To Do`, `In Progress`, `Review`, `Completed`).
 
 ### Role-Based Access Control (RBAC)
 | Action | Employee | Manager | Admin |
@@ -150,6 +152,9 @@ frontend/src/
 | View issues, comment on them | Yes | Yes | Yes |
 | Raise issues | Project members | Yes | Yes |
 | Edit, assign, close or reopen an issue | Reporter or assignee | Yes | Yes |
+| View and download files | Yes | Yes | Yes |
+| Upload files | Project members | Yes | Yes |
+| Delete a file | Uploader | Yes | Yes |
 | Delete other people's comments | No (`403`) | Yes | Yes |
 | Delete projects | No (`403`) | No (`403`) | Yes |
 | Add Employee member | No (`403`) | Yes | Yes |
@@ -160,6 +165,7 @@ Archiving deletes nothing. While a project is archived:
 - It is hidden from the main project list, the dashboard and the workload page, and appears under **Projects → View archived** with who archived it and when.
 - **Existing tasks stay visible but are read-only.** They cannot be edited, moved, reassigned or deleted, and no new tasks can be created (`409 Conflict`).
 - Issues are kept and stay readable, but cannot be raised, changed or commented on.
+- Files can still be downloaded, but not uploaded or deleted.
 - Project details and members are read-only too. An Admin can still delete the project.
 
 Restoring a project makes it Active again and its tasks editable. Projects archived before this feature existed use their last update as the archive date, with no person recorded.
@@ -190,6 +196,9 @@ erDiagram
     ISSUES ||--o{ ISSUE_COMMENTS : has
     ISSUES ||--o{ ISSUE_ACTIVITIES : logs
     ISSUES |o--o{ NOTIFICATIONS : about_optional
+    PROJECTS ||--o{ ATTACHMENTS : has
+    TASKS |o--o{ ATTACHMENTS : has_optional
+    USERS |o--o{ ATTACHMENTS : uploads
 
     ORGANIZATIONS {
         int id PK
@@ -214,6 +223,14 @@ erDiagram
         string name
         text description
         enum status "active|completed|archived"
+        timestamptz archived_at "set only when archived"
+        int archived_by_id FK "SET NULL (archived_by_id)"
+    }
+    PROJECT_MEMBERS {
+        int project_id PK "FK, CASCADE"
+        int user_id PK "FK, CASCADE"
+        int organization_id FK
+        timestamptz created_at
     }
     TASKS {
         int id PK
@@ -222,7 +239,8 @@ erDiagram
         int assignee_id FK "SET NULL (assignee_id)"
         string title
         text description
-        enum status "todo|in_progress|done"
+        enum status "todo|in_progress|review|done"
+        int position "order in its board column"
         enum priority "low|medium|high|urgent"
         date due_date
     }
@@ -239,6 +257,58 @@ erDiagram
         enum status "open|in_progress|resolved|closed"
         timestamptz created_at
         timestamptz updated_at
+    }
+    ATTACHMENTS {
+        int id PK
+        int organization_id FK
+        int project_id FK "CASCADE"
+        int task_id FK "CASCADE, empty for project files"
+        int uploaded_by_id FK "SET NULL"
+        string file_name
+        string content_type
+        int size_bytes
+        string storage_key UK "name on disk"
+        timestamptz created_at
+    }
+    NOTIFICATIONS {
+        int id PK
+        int organization_id FK
+        int user_id FK "who receives it, CASCADE"
+        int actor_id FK "SET NULL"
+        int project_id FK "CASCADE"
+        int task_id FK "SET NULL"
+        int issue_id FK "SET NULL"
+        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned"
+        text message
+        timestamptz read_at "empty while unread"
+        timestamptz created_at
+    }
+    TASK_COMMENTS {
+        int id PK
+        int task_id FK "CASCADE"
+        int organization_id FK
+        int author_id FK "SET NULL"
+        text body
+        timestamptz created_at
+    }
+    ISSUE_COMMENTS {
+        int id PK
+        int issue_id FK "CASCADE"
+        int organization_id FK
+        int author_id FK "SET NULL"
+        text body
+        timestamptz created_at
+    }
+    ISSUE_ACTIVITIES {
+        int id PK
+        int issue_id FK "CASCADE"
+        int organization_id FK
+        int actor_id FK "SET NULL"
+        enum action "same values as task activities"
+        string field_name
+        text old_value
+        text new_value
+        timestamptz created_at
     }
     TASK_ACTIVITIES {
         int id PK
@@ -302,6 +372,10 @@ erDiagram
 | `GET` | `/issues/{id}/comments` | Any | Issue comments, oldest first |
 | `POST` | `/issues/{id}/comments` | Any | Add a comment. `@Full Name` notifies that person |
 | `DELETE` | `/issues/{id}/comments/{comment_id}` | Author / Manager / Admin | Delete a comment |
+| `GET` | `/attachments` | Any | Files of one project or task (`project_id` or `task_id`) |
+| `POST` | `/attachments` | Project member / Manager / Admin | Upload a file (multipart form: `file` and `project_id` or `task_id`) |
+| `GET` | `/attachments/{id}/file` | Any | Download a file |
+| `DELETE` | `/attachments/{id}` | Uploader / Manager / Admin | Delete a file |
 
 ---
 
@@ -314,7 +388,7 @@ pytest -v
 
 # Verify Alembic migration upgrade / downgrade cycle
 alembic upgrade head
-alembic downgrade -1
+alembic downgrade b4d6f0a72e91   # -1 does not work from a merge migration
 alembic upgrade head
 
 # Frontend typecheck & production build
@@ -341,6 +415,21 @@ npm run build
 
 ### Task Detail Drawer & Activity Log
 ![Task Detail Drawer](docs/screenshots/05-task-drawer.png)
+
+### Issues
+![Issues in a project](docs/screenshots/16-issues.png)
+![Issue with comments and history](docs/screenshots/18-issue-details.png)
+
+### Files
+![Project files with an image preview](docs/screenshots/19-project-files.png)
+
+### Notifications
+![Notifications](docs/screenshots/14-notifications.png)
+
+### Archived Project
+![Read-only archived project](docs/screenshots/11-project-archived.png)
+
+More screenshots are in [docs/screenshots](docs/screenshots). Branches, pull requests, checks and the merge conflict are shown in [docs/git-evidence](docs/git-evidence/README.md).
 
 ### Cross-Project All Tasks
 ![All Tasks View](docs/screenshots/06-all-tasks.png)

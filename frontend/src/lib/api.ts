@@ -35,6 +35,7 @@ function getStoredToken(): string | null {
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
   skipAuth?: boolean
+  responseType?: 'json' | 'blob'
 }
 
 function extractErrorInfo(
@@ -70,10 +71,18 @@ function extractErrorInfo(
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, skipAuth = false, headers: customHeaders, ...rest } = options
+  const {
+    body,
+    skipAuth = false,
+    responseType = 'json',
+    headers: customHeaders,
+    ...rest
+  } = options
   const headers = new Headers(customHeaders)
+  // The browser sets the content type of a form itself, including its boundary.
+  const isForm = body instanceof FormData
 
-  if (body !== undefined && !headers.has('Content-Type')) {
+  if (body !== undefined && !isForm && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -87,11 +96,15 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const response = await fetch(`${API_BASE}${path}`, {
     ...rest,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
 
   if (response.status === 204) {
     return undefined as T
+  }
+
+  if (response.ok && responseType === 'blob') {
+    return (await response.blob()) as T
   }
 
   let data: unknown = null
