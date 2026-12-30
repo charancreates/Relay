@@ -3,10 +3,12 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.core.file_storage import delete_file
 from app.db.uow import transaction
 from app.models.enums import ProjectStatus, TaskStatus
 from app.models.project import Project
 from app.models.user import User
+from app.repositories.attachment_repository import AttachmentRepository
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectMetrics, ProjectRepository
 from app.repositories.user_repository import UserRepository
@@ -27,6 +29,7 @@ class ProjectService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.projects = ProjectRepository(db)
+        self.attachments = AttachmentRepository(db)
         self.members = ProjectMemberRepository(db)
         self.users = UserRepository(db)
 
@@ -183,5 +186,8 @@ class ProjectService:
 
     def delete_project(self, project_id: int, *, organization_id: int) -> None:
         project = self._get_or_404(project_id, organization_id)
+        storage_keys = self.attachments.list_storage_keys(project_id=project.id)
         with transaction(self.db):
             self.projects.delete(project)
+        for key in storage_keys:
+            delete_file(key)
