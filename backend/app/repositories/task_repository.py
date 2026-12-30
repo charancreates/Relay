@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, exists, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import SortOrder, TaskPriority, TaskSortBy, TaskStatus
@@ -107,6 +107,19 @@ class TaskRepository:
             .options(joinedload(Task.assignee))
         )
         return self.db.scalar(stmt)
+
+    def has_open_tasks(
+        self, *, project_id: int, assignee_id: int, organization_id: int
+    ) -> bool:
+        stmt = select(
+            exists().where(
+                Task.project_id == project_id,
+                Task.assignee_id == assignee_id,
+                Task.organization_id == organization_id,
+                Task.status != TaskStatus.DONE,
+            )
+        )
+        return bool(self.db.scalar(stmt))
 
     def create(
         self,

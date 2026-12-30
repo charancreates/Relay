@@ -21,6 +21,7 @@ from app.models.enums import (
 from app.models.task import Task
 from app.models.task_activity import TaskActivity
 from app.models.user import User
+from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_activity_repository import TaskActivityRepository
 from app.repositories.task_repository import TaskRepository
@@ -51,6 +52,7 @@ class TaskService:
         self.tasks = TaskRepository(db)
         self.activities = TaskActivityRepository(db)
         self.projects = ProjectRepository(db)
+        self.members = ProjectMemberRepository(db)
         self.users = UserRepository(db)
 
     def _validate_project_accepts_tasks(self, project_id: int, organization_id: int) -> None:
@@ -154,6 +156,11 @@ class TaskService:
                 new_value=task.title,
             )
             if assignee is not None:
+                self.members.add(
+                    project_id=task.project_id,
+                    user_id=assignee.id,
+                    organization_id=org_id,
+                )
                 self.activities.record(
                     task_id=task.id,
                     organization_id=org_id,
@@ -195,6 +202,12 @@ class TaskService:
 
         with transaction(self.db):
             self.tasks.update(task, changes)
+            if changes.get("assignee_id") is not None:
+                self.members.add(
+                    project_id=task.project_id,
+                    user_id=changes["assignee_id"],
+                    organization_id=org_id,
+                )
             for field, new_val in changes.items():
                 old_val = before[field]
                 if old_val == new_val:
