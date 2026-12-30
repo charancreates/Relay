@@ -12,10 +12,10 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Projects:** Create, list (paginated with live status progress bars), filter by status, view details, update, and cascade-delete. Gracefully handles 0-task projects.
 - **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`To Do`, `In Progress`, `Review`, `Completed`), drag-and-drop Kanban board with saved card positions (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
-- **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`.
+- **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`. Comments on tasks and issues can be answered in a thread. A deleted comment leaves a placeholder while it has replies.
 - **Issues:** Project members can raise issues with a severity, an assignee and an optional related task, and move them through `Open`, `In Progress`, `Resolved` and `Closed`. Finished issues can be reopened. Each issue has comments with mentions and a history of every change.
 - **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Everyone in the organization can view and download files. Images open on the page and PDFs in a new tab. The server checks the real content of each file and stores it under a random name.
-- **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a popup for each new one that opens the task or issue, full history, and mark one or all as read. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people are told too, project members hear about new issues, and assignees about issues given to them. Nobody is notified about their own actions, and users can only read their own notifications.
+- **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a popup for each new one that opens the task or issue, full history, and mark one or all as read. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people and people whose comment gets a reply are told too, project members hear about new issues, and assignees about issues given to them. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
 ---
@@ -279,7 +279,7 @@ erDiagram
         int project_id FK "CASCADE"
         int task_id FK "SET NULL"
         int issue_id FK "SET NULL"
-        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned"
+        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned|comment_reply"
         text message
         timestamptz read_at "empty while unread"
         timestamptz created_at
@@ -289,7 +289,9 @@ erDiagram
         int task_id FK "CASCADE"
         int organization_id FK
         int author_id FK "SET NULL"
+        int parent_id FK "comment it answers, CASCADE"
         text body
+        bool is_deleted
         timestamptz created_at
     }
     ISSUE_COMMENTS {
@@ -297,7 +299,9 @@ erDiagram
         int issue_id FK "CASCADE"
         int organization_id FK
         int author_id FK "SET NULL"
+        int parent_id FK "comment it answers, CASCADE"
         text body
+        bool is_deleted
         timestamptz created_at
     }
     ISSUE_ACTIVITIES {
@@ -362,7 +366,7 @@ erDiagram
 | `PATCH` | `/tasks/{id}/status` | Assigned / Manager / Admin | Fast status update + activity record |
 | `PATCH` | `/tasks/{id}/move` | Assigned / Manager / Admin | Move a card on the board: `status`, plus `before_task_id` for its place in the column |
 | `GET` | `/tasks/{id}/comments` | Any | Task comments, oldest first |
-| `POST` | `/tasks/{id}/comments` | Any | Add a comment. `@Full Name` notifies that person |
+| `POST` | `/tasks/{id}/comments` | Any | Add a comment, or a reply with `parent_id`. `@Full Name` notifies that person |
 | `DELETE` | `/tasks/{id}/comments/{comment_id}` | Author / Manager / Admin | Delete a comment |
 | `DELETE` | `/tasks/{id}` | Manager / Admin | Delete task |
 | `GET` | `/issues` | Any | Paginated issues, newest first (`project_id`, `status`, `severity`, `assignee_id`, `limit`, `offset`) |
@@ -372,7 +376,7 @@ erDiagram
 | `DELETE` | `/issues/{id}` | Admin | Delete an issue with its comments and history |
 | `GET` | `/issues/{id}/activity` | Any | Issue history, newest first |
 | `GET` | `/issues/{id}/comments` | Any | Issue comments, oldest first |
-| `POST` | `/issues/{id}/comments` | Any | Add a comment. `@Full Name` notifies that person |
+| `POST` | `/issues/{id}/comments` | Any | Add a comment, or a reply with `parent_id`. `@Full Name` notifies that person |
 | `DELETE` | `/issues/{id}/comments/{comment_id}` | Author / Manager / Admin | Delete a comment |
 | `GET` | `/attachments` | Any | Files of one project or task (`project_id` or `task_id`) |
 | `POST` | `/attachments` | Project member / Manager / Admin | Upload a file (multipart form: `file` and `project_id` or `task_id`) |

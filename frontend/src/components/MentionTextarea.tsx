@@ -10,6 +10,7 @@ interface MentionTextareaProps {
   users: UserSummary[]
   label: string
   placeholder?: string
+  autoFocus?: boolean
 }
 
 /** A text box that suggests people after typing @. */
@@ -19,6 +20,7 @@ export function MentionTextarea({
   users,
   label,
   placeholder,
+  autoFocus,
 }: MentionTextareaProps) {
   const listId = useId()
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -73,6 +75,9 @@ export function MentionTextarea({
       <textarea
         ref={inputRef}
         rows={3}
+        autoFocus={autoFocus}
+        // Start typing after any text that is already there.
+        onFocus={(e) => autoFocus && e.target.setSelectionRange(value.length, value.length)}
         maxLength={5000}
         value={value}
         onChange={(e) => handleChange(e.target.value, e.target.selectionStart)}

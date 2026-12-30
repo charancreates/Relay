@@ -143,7 +143,7 @@ def add_task_comment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> TaskComment:
-    return TaskCommentService(db).add_comment(task_id, payload.body, current_user=current_user)
+    return TaskCommentService(db).add_comment(task_id, payload, current_user=current_user)
 
 
 @router.delete("/{task_id}/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)

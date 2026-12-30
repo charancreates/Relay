@@ -53,6 +53,7 @@ class NotificationType(str, enum.Enum):
     MENTIONED = "mentioned"
     ISSUE_RAISED = "issue_raised"
     ISSUE_ASSIGNED = "issue_assigned"
+    COMMENT_REPLY = "comment_reply"
 
 
 class IssueSeverity(str, enum.Enum):
