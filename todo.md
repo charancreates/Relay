@@ -78,6 +78,8 @@ Phase 7: Git Evaluation Evidence
 
 [x] Revert an incorrect commit through a PR.
 
+[x] Cherry-pick a fix from develop to a branch from main.
+
 [ ] Review another developer's PR, and address feedback on one of mine.
 
 Phase 8: Improvements After Review
