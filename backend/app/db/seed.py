@@ -25,6 +25,7 @@ from app.models import (
     UserRole,
 )
 from app.repositories.project_member_repository import ProjectMemberRepository
+from app.repositories.task_repository import TaskRepository
 
 DEMO_ORG_NAME = "Relay Demo"
 DEMO_ORG_SLUG = "relay-demo"
@@ -141,6 +142,7 @@ def _get_or_create_task(
         title=title,
         description=description,
         status=status,
+        position=TaskRepository(db).next_position(project_id=project_id, status=status),
         priority=priority,
         due_date=due_date,
         estimated_hours=estimated_hours,

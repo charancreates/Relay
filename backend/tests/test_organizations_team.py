@@ -98,6 +98,7 @@ def test_database_enforces_tenant_composite_fk_and_case_insensitive_email(db_ses
         db_session.add(
             Task(
                 title="Cross Tenant DB Violation",
+                position=0,
                 project_id=other_project.id,
                 organization_id=other_org.id,
                 assignee_id=users["alice"].id,

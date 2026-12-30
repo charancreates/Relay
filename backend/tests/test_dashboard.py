@@ -9,7 +9,7 @@ def test_dashboard_empty_database(client, alice_headers):
     assert data["total_tasks"] == 0
     assert data["unassigned_tasks"] == 0
     assert data["overdue_tasks"] == 0
-    assert data["tasks_by_status"] == {"todo": 0, "in_progress": 0, "done": 0}
+    assert data["tasks_by_status"] == {"todo": 0, "in_progress": 0, "review": 0, "done": 0}
     assert data["recent_projects"] == []
     assert len(data["employee_distribution"]) == 4
     assert all(row["total_tasks"] == 0 for row in data["employee_distribution"])
@@ -55,7 +55,7 @@ def test_dashboard_aggregations_overdue_and_zero_task_project(
     assert data["total_tasks"] == 4
     assert data["unassigned_tasks"] == 1
     assert data["overdue_tasks"] == 1
-    assert data["tasks_by_status"] == {"todo": 2, "in_progress": 1, "done": 1}
+    assert data["tasks_by_status"] == {"todo": 2, "in_progress": 1, "review": 0, "done": 1}
     assert len(data["recent_projects"]) == 2
     assert any(p["name"] == "Empty Two" and p["task_count"] == 0 for p in data["recent_projects"])
 

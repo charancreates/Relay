@@ -59,6 +59,7 @@ class DashboardService:
                     total_tasks=row.total_tasks,
                     todo=row.todo,
                     in_progress=row.in_progress,
+                    review=row.review,
                     done=row.done,
                 )
                 for row in employee_rows
@@ -133,6 +134,7 @@ class DashboardService:
                     is_active=row.is_active,
                     todo=row.todo,
                     in_progress=row.in_progress,
+                    review=row.review,
                     done=row.done,
                     active_tasks=active_count,
                     overdue_tasks=overdue_by_user.get(row.user_id, 0),

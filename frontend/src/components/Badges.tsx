@@ -9,6 +9,7 @@ import {
 const TASK_STATUS_STYLES: Record<TaskStatus, string> = {
   todo: 'bg-stone-100 text-stone-700 ring-stone-200/90',
   in_progress: 'bg-amber-50 text-amber-800 ring-amber-300/70',
+  review: 'bg-violet-50 text-violet-800 ring-violet-200/90',
   done: 'bg-emerald-50 text-emerald-800 ring-emerald-200/90',
 }
 
