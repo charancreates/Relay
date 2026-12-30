@@ -274,3 +274,10 @@ export interface AppNotification {
   read_at: string | null
   created_at: string
 }
+
+export interface Comment {
+  id: number
+  body: string
+  author: UserSummary | null
+  created_at: string
+}

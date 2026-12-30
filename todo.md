@@ -60,7 +60,7 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [x] feature/notifications: bell, unread count, history, mark one or all as read.
 
-[ ] feature/task-comments: task comments and @mentions.
+[x] feature/task-comments: task comments and @mentions.
 
 [ ] feature/issues: assignee, severity, status, reopening, optional task link, comments, activity history, and notifications.
 
