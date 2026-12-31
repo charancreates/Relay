@@ -62,15 +62,19 @@ class User(TimestampMixin, Base):
         "Organization",
         back_populates="users",
     )
+    # When a user is deleted the database clears only the owner or assignee. SQLAlchemy would
+    # also clear organization_id, which is part of the same foreign key, and fail.
     owned_projects: Mapped[list["Project"]] = relationship(
         "Project",
         back_populates="owner",
         foreign_keys="[Project.owner_id, Project.organization_id]",
+        passive_deletes="all",
         overlaps="organization,projects",
     )
     assigned_tasks: Mapped[list["Task"]] = relationship(
         "Task",
         back_populates="assignee",
         foreign_keys="[Task.assignee_id, Task.organization_id]",
+        passive_deletes="all",
         overlaps="project,tasks",
     )

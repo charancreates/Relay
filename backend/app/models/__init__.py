@@ -1,5 +1,7 @@
 from app.models.attachment import Attachment
+from app.models.audit_log import AuditLog
 from app.models.enums import (
+    AuditCategory,
     IssueSeverity,
     IssueStatus,
     NotificationType,
@@ -23,6 +25,8 @@ from app.models.user import User
 
 __all__ = [
     "Attachment",
+    "AuditCategory",
+    "AuditLog",
     "Issue",
     "IssueActivity",
     "IssueComment",

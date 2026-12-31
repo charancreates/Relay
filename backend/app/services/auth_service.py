@@ -12,6 +12,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.uow import transaction
+from app.models.enums import AuditCategory
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import (
@@ -21,6 +22,8 @@ from app.schemas.auth import (
     UserRegisterRequest,
     UserResponse,
 )
+
+from app.services.audit_log_service import AuditLogService
 
 
 def _slugify(value: str) -> str:
@@ -53,6 +56,9 @@ class AuthService:
                         full_name=payload.full_name,
                         email=normalized_email,
                         hashed_password=hashed,
+                    )
+                    AuditLogService(self.db).record(
+                        user, AuditCategory.TEAM, "created the organization"
                     )
                 return self._reload_user(user.id)
             except IntegrityError as exc:

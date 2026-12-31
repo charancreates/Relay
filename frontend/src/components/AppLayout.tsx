@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ScrollText,
   Users,
   X,
 } from 'lucide-react'
@@ -19,13 +20,14 @@ import { getInitials } from '../lib/format'
 import { RoleBadge } from './Badges'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true, managerOnly: false },
-  { to: '/my-tasks', label: 'My Tasks', icon: CheckCircle2, end: false, managerOnly: false },
-  { to: '/projects', label: 'Projects', icon: FolderKanban, end: false, managerOnly: false },
-  { to: '/tasks', label: 'All Tasks', icon: CheckSquare, end: false, managerOnly: false },
-  { to: '/notifications', label: 'Notifications', icon: Bell, end: false, managerOnly: false },
-  { to: '/workload', label: 'Workload', icon: Activity, end: false, managerOnly: true },
-  { to: '/team', label: 'Team', icon: Users, end: false, managerOnly: false },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true, minRole: null },
+  { to: '/my-tasks', label: 'My Tasks', icon: CheckCircle2, end: false, minRole: null },
+  { to: '/projects', label: 'Projects', icon: FolderKanban, end: false, minRole: null },
+  { to: '/tasks', label: 'All Tasks', icon: CheckSquare, end: false, minRole: null },
+  { to: '/notifications', label: 'Notifications', icon: Bell, end: false, minRole: null },
+  { to: '/workload', label: 'Workload', icon: Activity, end: false, minRole: 'manager' },
+  { to: '/team', label: 'Team', icon: Users, end: false, minRole: null },
+  { to: '/activity', label: 'Activity Log', icon: ScrollText, end: false, minRole: 'admin' },
 ]
 
 function UnreadBadge({ count }: { count: number }) {
@@ -41,12 +43,15 @@ function UnreadBadge({ count }: { count: number }) {
 }
 
 export function AppLayout() {
-  const { user, isManagerOrAdmin, logout } = useAuth()
+  const { user, isAdmin, isManagerOrAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const unreadCount = useUnreadNotificationCount()
   useNotificationPopups()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const visibleNavItems = NAV_ITEMS.filter((item) => !item.managerOnly || isManagerOrAdmin)
+  const visibleNavItems = NAV_ITEMS.filter(({ minRole }) => {
+    if (minRole === 'admin') return isAdmin
+    return minRole === null || isManagerOrAdmin
+  })
 
   const handleLogout = () => {
     logout()

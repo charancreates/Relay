@@ -4,17 +4,36 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.security import hash_password
 from app.db.uow import transaction
-from app.models.enums import UserRole
+from app.models.enums import AuditCategory, UserRole
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.user import TeamMemberCreate, TeamMemberResponse, TeamMemberUpdate
+from app.services.audit_log_service import AuditLogService
 
 
 class TeamService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.users = UserRepository(db)
+        self.audit = AuditLogService(db)
+
+    @staticmethod
+    def _describe_updates(member: User, changes: dict[str, object]) -> list[str]:
+        """Read this before the changes are applied, while the old values are still there."""
+        messages = []
+        name, role = changes.get("full_name"), changes.get("role")
+        if name is not None and name != member.full_name:
+            messages.append(f"renamed {member.full_name} to {name}")
+        if isinstance(role, UserRole) and role != member.role:
+            messages.append(
+                f"changed the role of {member.full_name} "
+                f"from {member.role.value} to {role.value}"
+            )
+        if "is_active" in changes and changes["is_active"] != member.is_active:
+            verb = "reactivated" if changes["is_active"] else "deactivated"
+            messages.append(f"{verb} the account of {member.full_name}")
+        return messages
 
     def list_members(
         self,
@@ -57,6 +76,11 @@ class TeamService:
                     role=payload.role,
                     organization_id=current_user.organization_id,
                 )
+                self.audit.record(
+                    current_user,
+                    AuditCategory.TEAM,
+                    f"added {user.full_name} to the team as {user.role.value}",
+                )
         except IntegrityError as exc:
             raise ConflictError("Someone in this organization already uses this email") from exc
 
@@ -84,7 +108,10 @@ class TeamService:
                 raise BadRequestError("You cannot demote your own admin account")
 
         if changes:
+            messages = self._describe_updates(member, changes)
             with transaction(self.db):
+                for message in messages:
+                    self.audit.record(current_user, AuditCategory.TEAM, message)
                 self.users.update(member, changes)
 
         reloaded = self.users.get_by_id_in_org(member_id, current_user.organization_id)
@@ -109,6 +136,11 @@ class TeamService:
                     "token_version": member.token_version + 1,
                 },
             )
+            self.audit.record(
+                current_user,
+                AuditCategory.TEAM,
+                f"reset the password of {member.full_name}",
+            )
 
     def remove_member(self, member_id: int, *, current_user: User) -> None:
         if member_id == current_user.id:
@@ -119,4 +151,9 @@ class TeamService:
             raise NotFoundError("Team member not found")
 
         with transaction(self.db):
+            self.audit.record(
+                current_user,
+                AuditCategory.TEAM,
+                f"removed {member.full_name} from the team",
+            )
             self.users.delete(member)

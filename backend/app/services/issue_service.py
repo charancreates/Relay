@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.db.uow import transaction
 from app.models.enums import (
+    AuditCategory,
     IssueSeverity,
     IssueStatus,
     NotificationType,
@@ -20,6 +21,7 @@ from app.repositories.task_repository import TaskRepository
 from app.schemas.comment import CommentCreate
 from app.schemas.common import PaginatedResponse
 from app.schemas.issue import IssueCreate, IssueResponse, IssueUpdate
+from app.services.audit_log_service import AuditLogService, describe_change
 from app.services.notification_service import NotificationService
 
 
@@ -31,6 +33,38 @@ class IssueService:
         self.members = ProjectMemberRepository(db)
         self.tasks = TaskRepository(db)
         self.notifications = NotificationService(db)
+        self.audit = AuditLogService(db)
+
+    def _log(self, actor: User, message: str, issue: Issue) -> None:
+        self.audit.record(actor, AuditCategory.ISSUE, message, project_id=issue.project_id)
+
+    def _record(
+        self,
+        issue: Issue,
+        actor: User,
+        *,
+        action: TaskActivityAction,
+        field_name: str | None = None,
+        old_value: str | None = None,
+        new_value: str | None = None,
+    ) -> None:
+        """Add a change to the issue's own history and to the organization's activity log."""
+        self.issues.record(
+            issue,
+            actor_id=actor.id,
+            action=action,
+            field_name=field_name,
+            old_value=old_value,
+            new_value=new_value,
+        )
+        message = describe_change(
+            f'the issue "{issue.title}"',
+            action,
+            field_name=field_name,
+            old_value=old_value,
+            new_value=new_value,
+        )
+        self._log(actor, message, issue)
 
     def _get_or_404(self, issue_id: int, organization_id: int) -> Issue:
         issue = self.issues.get_by_id(issue_id, organization_id)
@@ -121,9 +155,9 @@ class IssueService:
         )
         with transaction(self.db):
             self.issues.add(issue)
-            self.issues.record(
+            self._record(
                 issue,
-                actor_id=current_user.id,
+                current_user,
                 action=TaskActivityAction.CREATED,
                 new_value=issue.title,
             )
@@ -180,9 +214,9 @@ class IssueService:
             self.issues.update(issue, changes)
             issue = self._get_or_404(issue_id, org_id)
             for field, old_value in before.items():
-                self.issues.record(
+                self._record(
                     issue,
-                    actor_id=current_user.id,
+                    current_user,
                     action=self._action_for(field, changes[field]),
                     field_name=field.removesuffix("_id"),
                     old_value=old_value,
@@ -192,10 +226,11 @@ class IssueService:
                 self._notify_assignee(issue, current_user)
         return self._get_or_404(issue_id, org_id)
 
-    def delete_issue(self, issue_id: int, *, organization_id: int) -> None:
-        issue = self._get_or_404(issue_id, organization_id)
+    def delete_issue(self, issue_id: int, *, current_user: User) -> None:
+        issue = self._get_or_404(issue_id, current_user.organization_id)
         self._ensure_not_archived(issue)
         with transaction(self.db):
+            self._log(current_user, f'deleted the issue "{issue.title}"', issue)
             self.issues.delete(issue)
 
     @staticmethod
@@ -249,6 +284,7 @@ class IssueService:
                 project_id=issue.project_id,
                 issue_id=issue.id,
             )
+            self._log(current_user, f'commented on the issue "{issue.title}"', issue)
         return comment
 
     def _get_comment(
@@ -263,9 +299,11 @@ class IssueService:
 
     def delete_comment(self, issue_id: int, comment_id: int, *, current_user: User) -> None:
         org_id = current_user.organization_id
-        self._ensure_not_archived(self._get_or_404(issue_id, org_id))
+        issue = self._get_or_404(issue_id, org_id)
+        self._ensure_not_archived(issue)
         comment = self._get_comment(comment_id, issue_id, org_id)
         if current_user.role == UserRole.EMPLOYEE and comment.author_id != current_user.id:
             raise ForbiddenError("Employees can only delete their own comments")
         with transaction(self.db):
             self.issues.delete_comment(comment)
+            self._log(current_user, f'deleted a comment on the issue "{issue.title}"', issue)

@@ -16,6 +16,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Issues:** Project members can raise issues with a severity, an assignee and an optional related task, and move them through `Open`, `In Progress`, `Resolved` and `Closed`. Finished issues can be reopened. Each issue has comments with mentions and a history of every change.
 - **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Everyone in the organization can view and download files. Images open on the page and PDFs in a new tab. The server checks the real content of each file and stores it under a random name, in a private Supabase Storage bucket or on the server's own disk.
 - **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a dashboard card with the latest five, full history, and mark one or all as read. Only mentions and replies also pop up. Replies and mentions show the start of the comment. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people and people whose comment gets a reply are told too, project members hear about new issues, everyone in the organization hears when a project is archived, and assignees about issues given to them. A file on a project is announced to its members, and a file on a task to its assignee, its creator and the project owner. Nobody is notified about their own actions, and users can only read their own notifications.
+- **Activity Log (Admin only):** Everything people do in the organization, newest first: projects, tasks, issues, comments, files and team changes, with filters by type and person. Entries are saved in the same transaction as the change, and stay after the task, project or account they mention is deleted.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
 ---
@@ -203,6 +204,7 @@ erDiagram
     USERS ||--o{ PROJECT_MEMBERS : joins
     USERS ||--o{ NOTIFICATIONS : receives
     PROJECTS ||--o{ NOTIFICATIONS : about
+    ORGANIZATIONS ||--o{ AUDIT_LOGS : records
     USERS ||--o{ TASKS : assigned_optional
     TASKS ||--o{ TASK_ACTIVITIES : logs
     TASKS ||--o{ TASK_COMMENTS : has
@@ -286,6 +288,16 @@ erDiagram
         string content_type
         int size_bytes
         string storage_key UK "name in storage"
+        timestamptz created_at
+    }
+    AUDIT_LOGS {
+        int id PK
+        int organization_id FK
+        int actor_id FK "SET NULL"
+        string actor_name "kept after the account is removed"
+        enum category "project|task|issue|file|team"
+        text message
+        int project_id FK "SET NULL"
         timestamptz created_at
     }
     NOTIFICATIONS {
@@ -377,6 +389,7 @@ erDiagram
 | `GET` | `/notifications/unread-count` | Any | Your unread count |
 | `POST` | `/notifications/{id}/read` | Any | Mark one of your notifications as read |
 | `POST` | `/notifications/read-all` | Any | Mark all your notifications as read |
+| `GET` | `/audit-logs` | Admin | Activity log of the organization, newest first (`category`, `actor_id`, `limit`, `offset`) |
 | `GET` | `/tasks` | Any | Paginated search/filter/sort (`project_id`, `status`, `priority`, `assignee_id`, `unassigned`, `search`, `sort_by`, `sort_order`, `limit`, `offset`) |
 | `POST` | `/tasks` | Manager / Admin | Create task + initial activity record |
 | `GET` | `/tasks/{id}` | Any | Single task details |

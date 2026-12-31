@@ -47,6 +47,14 @@ class TaskActivityAction(str, enum.Enum):
     UNASSIGNED = "unassigned"
 
 
+class AuditCategory(str, enum.Enum):
+    PROJECT = "project"
+    TASK = "task"
+    ISSUE = "issue"
+    FILE = "file"
+    TEAM = "team"
+
+
 class NotificationType(str, enum.Enum):
     TASK_ASSIGNED = "task_assigned"
     TASK_STATUS_CHANGED = "task_status_changed"

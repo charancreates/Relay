@@ -70,7 +70,7 @@ def delete_issue(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ) -> Response:
-    IssueService(db).delete_issue(issue_id, organization_id=current_user.organization_id)
+    IssueService(db).delete_issue(issue_id, current_user=current_user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

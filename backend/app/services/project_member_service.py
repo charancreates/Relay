@@ -2,8 +2,9 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.db.uow import transaction
-from app.models.enums import ProjectStatus
+from app.models.enums import AuditCategory, ProjectStatus
 from app.models.project import Project
+from app.models.user import User
 from app.repositories.issue_repository import IssueRepository
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
@@ -11,11 +12,13 @@ from app.repositories.task_repository import TaskRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.project_member import ProjectMemberResponse
 from app.schemas.user import UserSummary
+from app.services.audit_log_service import AuditLogService
 
 
 class ProjectMemberService:
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.audit = AuditLogService(db)
         self.issues = IssueRepository(db)
         self.members = ProjectMemberRepository(db)
         self.projects = ProjectRepository(db)
@@ -48,9 +51,10 @@ class ProjectMemberService:
         ]
 
     def add_member(
-        self, project_id: int, user_id: int, *, organization_id: int
+        self, project_id: int, user_id: int, *, current_user: User
     ) -> list[ProjectMemberResponse]:
-        self._get_editable_project(project_id, organization_id)
+        organization_id = current_user.organization_id
+        project = self._get_editable_project(project_id, organization_id)
         user = self.users.get_by_id_in_org(user_id, organization_id)
         if user is None:
             raise NotFoundError(f"User {user_id} not found in organization")
@@ -63,11 +67,19 @@ class ProjectMemberService:
                 user_id=user_id,
                 organization_id=organization_id,
             )
+            if added:
+                self.audit.record(
+                    current_user,
+                    AuditCategory.PROJECT,
+                    f'added {user.full_name} to the project "{project.name}"',
+                    project_id=project.id,
+                )
         if not added:
             raise ConflictError("User is already a member of this project")
         return self.list_members(project_id, organization_id=organization_id)
 
-    def remove_member(self, project_id: int, user_id: int, *, organization_id: int) -> None:
+    def remove_member(self, project_id: int, user_id: int, *, current_user: User) -> None:
+        organization_id = current_user.organization_id
         project = self._get_editable_project(project_id, organization_id)
         if project.owner_id == user_id:
             raise ConflictError("The project owner cannot be removed from the project")
@@ -91,5 +103,13 @@ class ProjectMemberService:
                 user_id=user_id,
                 organization_id=organization_id,
             )
+            user = self.users.get_by_id_in_org(user_id, organization_id)
+            if removed and user is not None:
+                self.audit.record(
+                    current_user,
+                    AuditCategory.PROJECT,
+                    f'removed {user.full_name} from the project "{project.name}"',
+                    project_id=project.id,
+                )
         if not removed:
             raise NotFoundError("Project member not found")

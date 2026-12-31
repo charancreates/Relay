@@ -134,6 +134,25 @@ def test_database_enforces_tenant_composite_fk_and_case_insensitive_email(db_ses
             db_session.flush()
 
 
+def test_removing_a_person_keeps_their_projects_and_tasks(
+    client, db_session, admin_headers, manager_headers, users
+):
+    project = client.post(
+        "/api/v1/projects", headers=manager_headers, json={"name": "Handover"}
+    ).json()
+    body = {"title": "Stay", "project_id": project["id"], "assignee_id": users["manager"].id}
+    task = client.post("/api/v1/tasks", headers=manager_headers, json=body).json()
+
+    url = f"/api/v1/users/{users['manager'].id}"
+    assert client.delete(url, headers=admin_headers).status_code == 204
+    db_session.expire_all()
+
+    project = client.get(f"/api/v1/projects/{project['id']}", headers=admin_headers).json()
+    assert project["owner"] is None
+    task = client.get(f"/api/v1/tasks/{task['id']}", headers=admin_headers).json()
+    assert task["assignee"] is None
+
+
 def test_team_management_rbac_flow(client, admin_headers, manager_headers, alice_headers, users):
     assert (
         client.post(
