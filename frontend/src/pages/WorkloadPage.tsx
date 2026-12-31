@@ -67,7 +67,7 @@ function QuickAssignRow({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to={`/projects/${task.project_id}`}
+            to={`/projects/${task.project_id}?task=${task.id}`}
             className="text-sm font-semibold text-stone-900 hover:text-orange-700"
           >
             {task.title}
@@ -524,7 +524,7 @@ export function WorkloadPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <Link
-                            to={`/projects/${task.project_id}`}
+                            to={`/projects/${task.project_id}?task=${task.id}`}
                             className="text-xs font-semibold text-stone-900 hover:text-orange-700"
                           >
                             {task.title}
