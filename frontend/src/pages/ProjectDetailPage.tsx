@@ -9,31 +9,28 @@ import {
   Columns3,
   Download,
   Inbox,
+  LayoutDashboard,
   ListTodo,
   Loader2,
   MoreHorizontal,
-  Paperclip,
   Pencil,
   Plus,
   RotateCcw,
   Search,
   Table2,
   Trash2,
-  Users,
 } from 'lucide-react'
-import { AttachmentList } from '../components/AttachmentList'
 import { ProjectStatusBadge } from '../components/Badges'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { KanbanBoard } from '../components/KanbanBoard'
-import { Modal } from '../components/Modal'
 import { ProjectFormModal } from '../components/ProjectFormModal'
 import { ProjectIssues } from '../components/ProjectIssues'
+import { ProjectOverview } from '../components/ProjectOverview'
 import { ProjectMembersModal } from '../components/ProjectMembersModal'
 import { TaskDetailDrawer } from '../components/TaskDetailDrawer'
 import { TaskFormModal } from '../components/TaskFormModal'
 import { TaskTable } from '../components/TaskTable'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { useAttachments } from '../hooks/useAttachments'
 import { useMoveTask, useProjectBoard } from '../hooks/useProjectBoard'
 import { useProjectMembers } from '../hooks/useProjectMembers'
 import {
@@ -54,7 +51,6 @@ import { useAuth } from '../lib/auth'
 import {
   exportTasksCsv,
   formatDate,
-  formatEstimate,
   TASK_PRIORITIES,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -87,6 +83,8 @@ const SORT_MAP: Record<SortOption, Pick<TaskFilters, 'sort_by' | 'sort_order'>> 
   estimate_asc: { sort_by: 'estimated_hours', sort_order: 'asc' },
 }
 
+type ProjectTab = 'overview' | 'tasks' | 'issues'
+
 export function ProjectDetailPage() {
   const { projectId: projectIdParam } = useParams<{ projectId: string }>()
   const projectId = Number(projectIdParam)
@@ -97,7 +95,15 @@ export function ProjectDetailPage() {
 
   // Initialize controls from URL query params so refreshes and shared links preserve state.
   const viewMode = (searchParams.get('view') === 'table' ? 'table' : 'kanban') as ViewMode
-  const isIssuesTab = searchParams.get('tab') === 'issues'
+  // Links to a task, or to a view of the tasks, skip the overview.
+  const tabParam = searchParams.get('tab')
+  const activeTab: ProjectTab =
+    tabParam === 'issues' || tabParam === 'tasks'
+      ? tabParam
+      : searchParams.has('task') || searchParams.has('view')
+        ? 'tasks'
+        : 'overview'
+  const isTasksTab = activeTab === 'tasks'
   const isKanban = viewMode === 'kanban'
   const statusFilter = (
     TASK_STATUSES.includes(searchParams.get('status') as TaskStatus)
@@ -149,7 +155,6 @@ export function ProjectDetailPage() {
   }, [debouncedSearch, searchParams, updateParam])
 
   const [editProjectOpen, setEditProjectOpen] = useState(false)
-  const [filesOpen, setFilesOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false)
   const [archiveProjectOpen, setArchiveProjectOpen] = useState(false)
@@ -177,7 +182,7 @@ export function ProjectDetailPage() {
   // Kept in the URL so that a notification can link straight to a task.
   const selectedTaskId = Number(searchParams.get('task')) || null
   const setSelectedTaskId = (taskId: number | null) =>
-    updateParam({ task: taskId === null ? null : String(taskId) })
+    updateParam({ tab: 'tasks', task: taskId === null ? null : String(taskId) })
   const selectedIssueId = Number(searchParams.get('issue')) || null
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
@@ -207,7 +212,7 @@ export function ProjectDetailPage() {
     data: tasksData,
     isLoading: tableLoading,
     isPlaceholderData: tableIsPlaceholder,
-  } = useTasks(filters, !isKanban)
+  } = useTasks(filters, isTasksTab && !isKanban)
   const boardFilters = useMemo<BoardFilters>(
     () => ({
       priority: priorityFilter,
@@ -216,8 +221,7 @@ export function ProjectDetailPage() {
     }),
     [priorityFilter, assigneeFilter, debouncedSearch],
   )
-  const board = useProjectBoard(projectId, boardFilters, isKanban)
-  const { data: files } = useAttachments({ project_id: projectId })
+  const board = useProjectBoard(projectId, boardFilters, isTasksTab && isKanban)
   const { data: members } = useProjectMembers(projectId)
   const { data: usersData } = useUsers({ activeOnly: true })
   const users = usersData?.items ?? []
@@ -339,49 +343,9 @@ export function ProjectDetailPage() {
               <h1 className="text-2xl font-bold tracking-tight text-stone-900">{project.name}</h1>
               <ProjectStatusBadge status={project.status} />
             </div>
-            <p className="mt-1.5 text-sm text-stone-500">
-              {project.description || 'No description provided.'}
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-stone-500">
-              <span>
-                Owner:{' '}
-                <span className="text-stone-800">{project.owner?.full_name ?? 'Unassigned'}</span>
-              </span>
-              <span className="text-stone-300">•</span>
-              {TASK_STATUSES.map((status) => (
-                <span key={status}>
-                  {TASK_STATUS_LABELS[status]}: {project.status_counts[status]}
-                </span>
-              ))}
-              {project.total_estimated_hours > 0 && (
-                <>
-                  <span className="text-stone-300">•</span>
-                  <span className="font-semibold text-orange-800">
-                    Est. remaining: {formatEstimate(project.remaining_estimated_hours, '0h')} /{' '}
-                    {formatEstimate(project.total_estimated_hours, '0h')}
-                  </span>
-                </>
-              )}
-            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMembersOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:bg-stone-50"
-            >
-              <Users className="h-3.5 w-3.5 text-stone-500" />
-              Members{members ? ` (${members.length})` : ''}
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilesOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:bg-stone-50"
-            >
-              <Paperclip className="h-3.5 w-3.5 text-stone-500" />
-              Files{files ? ` (${files.length})` : ''}
-            </button>
             {canEdit && (
               <>
                 <button
@@ -403,7 +367,7 @@ export function ProjectDetailPage() {
               </>
             )}
 
-            {(tasks.length > 0 || canEdit || isAdmin) && (
+            {(canEdit || isAdmin) && (
               <div ref={actionsMenuRef} className="relative">
                 <button
                   type="button"
@@ -421,23 +385,6 @@ export function ProjectDetailPage() {
                     role="menu"
                     className="absolute right-0 z-30 mt-1.5 w-44 overflow-hidden rounded-xl border border-stone-200 bg-white py-1 shadow-lg"
                   >
-                    {tasks.length > 0 && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setActionsOpen(false)
-                          exportTasksCsv(
-                            tasks,
-                            `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-tasks.csv`,
-                          )
-                        }}
-                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-xs font-medium text-stone-700 hover:bg-stone-50"
-                      >
-                        <Download className="h-3.5 w-3.5 text-stone-400" />
-                        Export CSV
-                      </button>
-                    )}
                     {canEdit && (
                       <button
                         type="button"
@@ -497,16 +444,17 @@ export function ProjectDetailPage() {
 
       <nav className="flex gap-6 border-b border-stone-200" aria-label="Project sections">
         {[
-          { label: 'Tasks', tab: null, isActive: !isIssuesTab, Icon: ListTodo },
-          { label: 'Issues', tab: 'issues', isActive: isIssuesTab, Icon: CircleAlert },
-        ].map(({ label, tab, isActive, Icon }) => (
+          { label: 'Overview', tab: 'overview', Icon: LayoutDashboard },
+          { label: 'Tasks', tab: 'tasks', Icon: ListTodo },
+          { label: 'Issues', tab: 'issues', Icon: CircleAlert },
+        ].map(({ label, tab, Icon }) => (
           <button
             key={label}
             type="button"
-            aria-current={isActive ? 'page' : undefined}
+            aria-current={activeTab === tab ? 'page' : undefined}
             onClick={() => updateParam({ tab, task: null, issue: null })}
             className={`-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-sm font-semibold ${
-              isActive
+              activeTab === tab
                 ? 'border-orange-700 text-stone-900'
                 : 'border-transparent text-stone-500 hover:text-stone-900'
             }`}
@@ -517,7 +465,15 @@ export function ProjectDetailPage() {
         ))}
       </nav>
 
-      {isIssuesTab ? (
+      {activeTab === 'overview' ? (
+        <ProjectOverview
+          project={project}
+          canManageMembers={canEdit}
+          isReadOnly={isArchived}
+          onOpenMembers={() => setMembersOpen(true)}
+          onOpenBoard={() => updateParam({ tab: 'tasks', view: 'kanban' })}
+        />
+      ) : activeTab === 'issues' ? (
         <ProjectIssues
           projectId={projectId}
           members={members ?? []}
@@ -623,34 +579,51 @@ export function ProjectDetailPage() {
               )}
 
               {/* View toggle pinned to the right on the same row */}
-              <div
-                className="ml-auto inline-flex shrink-0 rounded-lg bg-[#E9E6DE] p-0.5"
-                role="group"
-                aria-label="Switch task view"
-              >
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <div
+                  className="inline-flex shrink-0 rounded-lg bg-[#E9E6DE] p-0.5"
+                  role="group"
+                  aria-label="Switch task view"
+                >
+                  <button
+                    type="button"
+                    onClick={() => updateParam({ view: 'kanban' })}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                      viewMode === 'kanban'
+                        ? 'bg-white text-stone-900 shadow-xs'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    <Columns3 className="h-3.5 w-3.5" />
+                    Kanban
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateParam({ view: 'table' })}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                      viewMode === 'table'
+                        ? 'bg-white text-stone-900 shadow-xs'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    <Table2 className="h-3.5 w-3.5" />
+                    Table
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={() => updateParam({ view: 'kanban' })}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
-                    viewMode === 'kanban'
-                      ? 'bg-white text-stone-900 shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
+                  disabled={tasks.length === 0}
+                  onClick={() =>
+                    exportTasksCsv(
+                      tasks,
+                      `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-tasks.csv`,
+                    )
+                  }
+                  title="Download the tasks shown as CSV"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
                 >
-                  <Columns3 className="h-3.5 w-3.5" />
-                  Kanban
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateParam({ view: 'table' })}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
-                    viewMode === 'table'
-                      ? 'bg-white text-stone-900 shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  <Table2 className="h-3.5 w-3.5" />
-                  Table
+                  <Download className="h-3.5 w-3.5" />
+                  Export
                 </button>
               </div>
             </div>
@@ -774,17 +747,6 @@ export function ProjectDetailPage() {
         canManage={canEdit}
         onClose={() => setMembersOpen(false)}
       />
-
-      <Modal
-        open={filesOpen}
-        onClose={() => setFilesOpen(false)}
-        title="Project Files"
-        description="Files about the whole project. Files on a task are in its details."
-      >
-        <div className="max-h-[65vh] overflow-y-auto">
-          <AttachmentList projectId={projectId} isReadOnly={isArchived} />
-        </div>
-      </Modal>
 
       <ConfirmModal
         open={archiveProjectOpen}

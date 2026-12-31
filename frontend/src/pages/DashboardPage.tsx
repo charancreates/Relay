@@ -220,7 +220,7 @@ export function DashboardPage() {
                   return (
                     <Link
                       key={task.id}
-                      to={`/projects/${task.project_id}`}
+                      to={`/projects/${task.project_id}?task=${task.id}`}
                       className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-stone-50"
                     >
                       <div className="min-w-0">
