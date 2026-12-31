@@ -58,7 +58,9 @@ def _get_or_create_user(
     password: str,
     role: UserRole,
 ) -> tuple[User, bool]:
-    existing = db.scalar(select(User).where(User.email == email))
+    existing = db.scalar(
+        select(User).where(User.email == email, User.organization_id == organization_id)
+    )
     if existing is not None:
         return existing, False
 

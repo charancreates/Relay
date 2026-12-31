@@ -22,14 +22,24 @@ class UserRepository:
         )
         return self.db.scalar(stmt)
 
-    def get_by_email(self, email: str) -> User | None:
-        normalized = email.strip().lower()
-        stmt = (
-            select(User)
-            .where(func.lower(User.email) == normalized)
-            .options(joinedload(User.organization))
+    def get_by_email_in_org(self, email: str, organization_id: int) -> User | None:
+        stmt = select(User).where(
+            func.lower(User.email) == email.strip().lower(),
+            User.organization_id == organization_id,
         )
         return self.db.scalar(stmt)
+
+    def list_by_email(self, email: str, organization_id: int | None = None) -> list[User]:
+        """Every account using this email, which can be one per organization."""
+        stmt = (
+            select(User)
+            .where(func.lower(User.email) == email.strip().lower())
+            .options(joinedload(User.organization))
+            .order_by(User.id)
+        )
+        if organization_id is not None:
+            stmt = stmt.where(User.organization_id == organization_id)
+        return list(self.db.scalars(stmt).all())
 
     def list_in_org(
         self,

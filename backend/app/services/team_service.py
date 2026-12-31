@@ -42,8 +42,11 @@ class TeamService:
             raise ForbiddenError("Managers can only add Employee accounts")
 
         normalized_email = payload.email.strip().lower()
-        if self.users.get_by_email(normalized_email) is not None:
-            raise ConflictError("An account with this email already exists")
+        if (
+            self.users.get_by_email_in_org(normalized_email, current_user.organization_id)
+            is not None
+        ):
+            raise ConflictError("Someone in this organization already uses this email")
 
         try:
             with transaction(self.db):
@@ -55,7 +58,7 @@ class TeamService:
                     organization_id=current_user.organization_id,
                 )
         except IntegrityError as exc:
-            raise ConflictError("An account with this email already exists") from exc
+            raise ConflictError("Someone in this organization already uses this email") from exc
 
         reloaded = self.users.get_by_id_in_org(user.id, current_user.organization_id)
         if reloaded is None:

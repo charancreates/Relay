@@ -30,12 +30,14 @@ class User(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("id", "organization_id", name="uq_users_id_org"),
         CheckConstraint("char_length(btrim(full_name)) >= 2", name="ck_users_full_name_len"),
-        Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        # One account per email in each organization. The same email may be used in another one.
+        Index("uq_users_org_email_lower", "organization_id", text("lower(email)"), unique=True),
+        Index("ix_users_email_lower", text("lower(email)")),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(
         Enum(

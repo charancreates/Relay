@@ -26,7 +26,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 |---|---|---|
 | Backend | Python 3.12+ / FastAPI | Async-ready, automatic OpenAPI/Swagger docs, strong Pydantic v2 validation |
 | ORM & Migrations | SQLAlchemy 2.0 + Alembic | Explicit typed mappings, composite tenant FKs, reproducible migrations |
-| Database | PostgreSQL 16 | Enforces composite FKs (`ON DELETE SET NULL (col)`), functional `lower(email)` unique index, CHECK constraints |
+| Database | PostgreSQL 16 | Enforces composite FKs (`ON DELETE SET NULL (col)`), functional unique index on `(organization_id, lower(email))`, CHECK constraints |
 | Auth | PyJWT + `pwdlib[argon2]` | Argon2id password hashing, signed HS256 JWTs with `sub`, `iat`, `exp`, `jti`, timing-safe login verification |
 | Frontend | React 19 + Vite + TypeScript | Fast builds, strict typing, route-level lazy code splitting |
 | Server State | TanStack Query v5 | `keepPreviousData` smooth transitions, scoped optimistic Kanban updates with automatic rollback |
@@ -154,6 +154,7 @@ frontend/src/
 3. **Domain Exceptions + Structured Error Envelope:** Services raise transport-agnostic `DomainError` subclasses (`NotFoundError`, `ConflictError`, `ForbiddenError`, `ValidationError`), mapped centrally in `app/main.py` to `{ "detail": ..., "error": { "code", "message", "request_id" } }` with `X-Request-ID` headers.
 4. **Bearer JWT vs. HttpOnly Cookies (Trade-off):** Relay uses Bearer JWTs so Postman, `curl`, and Swagger UI work seamlessly out of the box. Production deployments should keep `SECRET_KEY` strong (enforced at startup) and note that moving to `HttpOnly; SameSite=Lax; Secure` cookies + CSRF tokens further mitigates XSS token theft in browser-only deployments.
 5. **UI Label Alignment:** Internal enum uses `done` while the UI renders **Completed** to match product requirements cleanly (`To Do`, `In Progress`, `Review`, `Completed`).
+6. **Emails Are Unique per Organization (Trade-off):** The same email can have an account in several organizations, each with its own password and role, but only one account inside each organization. Login checks the password against every account with that email and asks which organization only when more than one matches. This keeps every user tied to one tenant, at the cost of signing in again to switch organizations.
 
 ### Role-Based Access Control (RBAC)
 | Action | Employee | Manager | Admin |
@@ -228,7 +229,7 @@ erDiagram
         int id PK
         int organization_id FK
         string full_name
-        string email UK "lower(email) unique index"
+        string email UK "lower(email), unique per organization"
         string hashed_password
         enum role "admin|manager|employee"
         bool is_active
@@ -353,7 +354,7 @@ erDiagram
 |---|---|---|---|
 | `GET` | `/health` | Public | DB connectivity check |
 | `POST` | `/auth/register` | Public | Create new organization + founding Admin |
-| `POST` | `/auth/login` | Public | Authenticate & receive JWT |
+| `POST` | `/auth/login` | Public | Authenticate & receive JWT. If the email and password work in several organizations, answers `409` with code `organization_required` and the list. Send `organization_id` to pick one |
 | `GET` | `/auth/me` | Any | Current authenticated user profile |
 | `GET` | `/dashboard` | Any | Org KPIs, status counts, overdue count, employee distribution, recent projects |
 | `GET` | `/users` | Any | Paginated org members (`?active_only=true&limit=&offset=`) |

@@ -1,4 +1,4 @@
-def test_register_creates_org_and_admin_and_prevents_duplicates(client):
+def test_register_creates_org_and_admin(client):
     payload = {
         "organization_name": "Acme Labs",
         "full_name": "Founding Admin",
@@ -16,11 +16,14 @@ def test_register_creates_org_and_admin_and_prevents_duplicates(client):
     assert data["user"]["organization"]["name"] == "Acme Labs"
     assert data["user"]["organization"]["slug"] == "acme-labs"
 
-    # Case-insensitive duplicate email check
-    dup_payload = {**payload, "email": "Founder@AcmeLabs.DEV"}
-    dup = client.post("/api/v1/auth/register", json=dup_payload)
-    assert dup.status_code == 409
-    assert dup.json()["error"]["code"] == "conflict"
+    # The same email can found another organization, even one with the same name.
+    again = client.post(
+        "/api/v1/auth/register", json={**payload, "email": "Founder@AcmeLabs.DEV"}
+    )
+    assert again.status_code == 201
+    assert again.json()["user"]["email"] == "founder@acmelabs.dev"
+    assert again.json()["user"]["organization_id"] != data["user"]["organization_id"]
+    assert again.json()["user"]["organization"]["slug"] != "acme-labs"
 
 
 def test_register_rejects_short_password_whitespace_and_bad_email(client):
