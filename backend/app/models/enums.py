@@ -55,6 +55,7 @@ class NotificationType(str, enum.Enum):
     ISSUE_ASSIGNED = "issue_assigned"
     COMMENT_REPLY = "comment_reply"
     PROJECT_ARCHIVED = "project_archived"
+    FILE_UPLOADED = "file_uploaded"
 
 
 class IssueSeverity(str, enum.Enum):

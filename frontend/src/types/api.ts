@@ -267,6 +267,7 @@ export type NotificationType =
   | 'issue_assigned'
   | 'comment_reply'
   | 'project_archived'
+  | 'file_uploaded'
 
 export interface AppNotification {
   id: number

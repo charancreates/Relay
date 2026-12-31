@@ -15,7 +15,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 - **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`. Comments on tasks and issues can be answered in a thread, and an open thread shows new comments within about 5 seconds. A deleted comment leaves a placeholder while it has replies.
 - **Issues:** Project members can raise issues with a severity, an assignee and an optional related task, and move them through `Open`, `In Progress`, `Resolved` and `Closed`. Finished issues can be reopened. Each issue has comments with mentions and a history of every change.
 - **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Everyone in the organization can view and download files. Images open on the page and PDFs in a new tab. The server checks the real content of each file and stores it under a random name, in a private Supabase Storage bucket or on the server's own disk.
-- **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a popup for each new one that opens the task or issue, full history, and mark one or all as read. Replies and mentions show the start of the comment. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people and people whose comment gets a reply are told too, project members hear about new issues, everyone in the organization hears when a project is archived, and assignees about issues given to them. Nobody is notified about their own actions, and users can only read their own notifications.
+- **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a dashboard card with the latest five, full history, and mark one or all as read. Only mentions and replies also pop up. Replies and mentions show the start of the comment. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people and people whose comment gets a reply are told too, project members hear about new issues, everyone in the organization hears when a project is archived, and assignees about issues given to them. A file on a project is announced to its members, and a file on a task to its assignee, its creator and the project owner. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
 ---
@@ -296,7 +296,7 @@ erDiagram
         int project_id FK "CASCADE"
         int task_id FK "SET NULL"
         int issue_id FK "SET NULL"
-        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned|comment_reply|project_archived"
+        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned|comment_reply|project_archived|file_uploaded"
         text message
         string excerpt "start of the comment"
         timestamptz read_at "empty while unread"
