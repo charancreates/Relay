@@ -2,13 +2,14 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.db.uow import transaction
-from app.models.enums import UserRole
+from app.models.enums import AuditCategory, UserRole
 from app.models.task import Task
 from app.models.task_comment import TaskComment
 from app.models.user import User
 from app.repositories.task_comment_repository import TaskCommentRepository
 from app.repositories.task_repository import TaskRepository
 from app.schemas.comment import CommentCreate
+from app.services.audit_log_service import AuditLogService
 from app.services.notification_service import NotificationService
 
 
@@ -18,6 +19,7 @@ class TaskCommentService:
         self.comments = TaskCommentRepository(db)
         self.tasks = TaskRepository(db)
         self.notifications = NotificationService(db)
+        self.audit = AuditLogService(db)
 
     def _get_task(self, task_id: int, organization_id: int, *, editable: bool = False) -> Task:
         task = self.tasks.get_by_id(task_id, organization_id)
@@ -56,6 +58,12 @@ class TaskCommentService:
                 project_id=task.project_id,
                 task_id=task.id,
             )
+            self.audit.record(
+                current_user,
+                AuditCategory.TASK,
+                f'commented on the task "{task.title}"',
+                project_id=task.project_id,
+            )
         return comment
 
     def _get_comment(self, comment_id: int, task_id: int, organization_id: int) -> TaskComment:
@@ -68,9 +76,15 @@ class TaskCommentService:
 
     def delete_comment(self, task_id: int, comment_id: int, *, current_user: User) -> None:
         org_id = current_user.organization_id
-        self._get_task(task_id, org_id, editable=True)
+        task = self._get_task(task_id, org_id, editable=True)
         comment = self._get_comment(comment_id, task_id, org_id)
         if current_user.role == UserRole.EMPLOYEE and comment.author_id != current_user.id:
             raise ForbiddenError("Employees can only delete their own comments")
         with transaction(self.db):
             self.comments.delete(comment)
+            self.audit.record(
+                current_user,
+                AuditCategory.TASK,
+                f'deleted a comment on the task "{task.title}"',
+                project_id=task.project_id,
+            )

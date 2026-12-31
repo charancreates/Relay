@@ -282,6 +282,18 @@ export interface AppNotification {
   created_at: string
 }
 
+export type AuditCategory = 'project' | 'task' | 'issue' | 'file' | 'team'
+
+export interface AuditLogEntry {
+  id: number
+  actor_id: number | null
+  actor_name: string
+  category: AuditCategory
+  message: string
+  project_id: number | null
+  created_at: string
+}
+
 export interface CommentCreatePayload {
   body: string
   parent_id: number | null

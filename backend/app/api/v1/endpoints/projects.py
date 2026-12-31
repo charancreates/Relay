@@ -66,7 +66,7 @@ def update_project(
     return ProjectService(db).update_project(
         project_id,
         payload,
-        organization_id=current_user.organization_id,
+        current_user=current_user,
     )
 
 
@@ -87,7 +87,7 @@ def restore_project(
 ) -> ProjectResponse:
     return ProjectService(db).restore_project(
         project_id,
-        organization_id=current_user.organization_id,
+        current_user=current_user,
     )
 
 
@@ -99,7 +99,7 @@ def delete_project(
 ) -> Response:
     ProjectService(db).delete_project(
         project_id,
-        organization_id=current_user.organization_id,
+        current_user=current_user,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -150,7 +150,7 @@ def add_project_member(
     return ProjectMemberService(db).add_member(
         project_id,
         payload.user_id,
-        organization_id=current_user.organization_id,
+        current_user=current_user,
     )
 
 
@@ -164,6 +164,6 @@ def remove_project_member(
     ProjectMemberService(db).remove_member(
         project_id,
         user_id,
-        organization_id=current_user.organization_id,
+        current_user=current_user,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

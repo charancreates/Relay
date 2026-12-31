@@ -7,7 +7,7 @@ from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, Va
 from app.core.file_storage import delete_files, read_file, save_file
 from app.db.uow import transaction
 from app.models.attachment import Attachment
-from app.models.enums import ProjectStatus, UserRole
+from app.models.enums import AuditCategory, ProjectStatus, UserRole
 from app.models.project import Project
 from app.models.user import User
 from app.repositories.attachment_repository import AttachmentRepository
@@ -15,6 +15,7 @@ from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_activity_repository import TaskActivityRepository
 from app.repositories.task_repository import TaskRepository
+from app.services.audit_log_service import AuditLogService
 from app.services.notification_service import NotificationService
 
 MAX_FILE_MB = 10
@@ -61,6 +62,7 @@ class AttachmentService:
         self.tasks = TaskRepository(db)
         self.activities = TaskActivityRepository(db)
         self.notifications = NotificationService(db)
+        self.audit = AuditLogService(db)
 
     def _get_project(
         self, project_id: int | None, task_id: int | None, organization_id: int
@@ -137,6 +139,12 @@ class AttachmentService:
             with transaction(self.db):
                 self.attachments.add(attachment)
                 self._notify_upload(attachment, project, current_user)
+                self.audit.record(
+                    current_user,
+                    AuditCategory.FILE,
+                    f'uploaded the file "{file_name}" to the project "{project.name}"',
+                    project_id=attachment.project_id,
+                )
         except Exception:
             delete_files([storage_key])
             raise
@@ -183,6 +191,12 @@ class AttachmentService:
             raise ConflictError("Files in an archived project cannot be deleted")
         storage_key = attachment.storage_key
         with transaction(self.db):
+            self.audit.record(
+                current_user,
+                AuditCategory.FILE,
+                f'deleted the file "{attachment.file_name}"',
+                project_id=attachment.project_id,
+            )
             self.attachments.delete(attachment)
         # Only after the commit, so a failed delete never leaves a row without its file.
         delete_files([storage_key])

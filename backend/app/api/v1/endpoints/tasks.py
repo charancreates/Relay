@@ -117,7 +117,7 @@ def delete_task(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manager_or_admin),
 ) -> Response:
-    TaskService(db).delete_task(task_id, organization_id=current_user.organization_id)
+    TaskService(db).delete_task(task_id, current_user=current_user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

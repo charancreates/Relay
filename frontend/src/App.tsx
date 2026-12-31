@@ -29,6 +29,9 @@ const NotificationsPage = lazy(() =>
 const TeamPage = lazy(() =>
   import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })),
 )
+const ActivityLogPage = lazy(() =>
+  import('./pages/ActivityLogPage').then((m) => ({ default: m.ActivityLogPage })),
+)
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
 )
@@ -88,6 +91,7 @@ export default function App() {
             <Route path="/workload" element={<WorkloadPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/activity" element={<ActivityLogPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

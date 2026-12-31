@@ -11,6 +11,7 @@ from app.core.exceptions import (
 from app.core.file_storage import delete_files
 from app.db.uow import transaction
 from app.models.enums import (
+    AuditCategory,
     ProjectStatus,
     SortOrder,
     TaskActivityAction,
@@ -30,7 +31,7 @@ from app.repositories.task_repository import TaskRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.task import TaskCreate, TaskMove, TaskResponse, TaskStatusUpdate, TaskUpdate
-
+from app.services.audit_log_service import AuditLogService, describe_change
 from app.services.notification_service import NotificationService
 
 
@@ -60,6 +61,40 @@ class TaskService:
         self.members = ProjectMemberRepository(db)
         self.users = UserRepository(db)
         self.notifications = NotificationService(db)
+        self.audit = AuditLogService(db)
+
+    def _record(
+        self,
+        task: Task,
+        actor: User,
+        *,
+        action: TaskActivityAction,
+        field_name: str | None = None,
+        old_value: str | None = None,
+        new_value: str | None = None,
+    ) -> None:
+        """Add a change to the task's own history and to the organization's activity log."""
+        self.activities.record(
+            task_id=task.id,
+            organization_id=task.organization_id,
+            actor_id=actor.id,
+            action=action,
+            field_name=field_name,
+            old_value=old_value,
+            new_value=new_value,
+        )
+        self.audit.record(
+            actor,
+            AuditCategory.TASK,
+            describe_change(
+                f'the task "{task.title}"',
+                action,
+                field_name=field_name,
+                old_value=old_value,
+                new_value=new_value,
+            ),
+            project_id=task.project_id,
+        )
 
     def _validate_project_accepts_tasks(self, project_id: int, organization_id: int) -> None:
         project = self.projects.get_by_id(project_id, organization_id)
@@ -187,10 +222,9 @@ class TaskService:
                 project_id=payload.project_id,
                 assignee_id=payload.assignee_id,
             )
-            self.activities.record(
-                task_id=task.id,
-                organization_id=org_id,
-                actor_id=current_user.id,
+            self._record(
+                task,
+                current_user,
                 action=TaskActivityAction.CREATED,
                 new_value=task.title,
             )
@@ -200,10 +234,9 @@ class TaskService:
                     user_id=assignee.id,
                     organization_id=org_id,
                 )
-                self.activities.record(
-                    task_id=task.id,
-                    organization_id=org_id,
-                    actor_id=current_user.id,
+                self._record(
+                    task,
+                    current_user,
                     action=TaskActivityAction.ASSIGNED,
                     field_name="assignee",
                     new_value=assignee.full_name,
@@ -257,10 +290,9 @@ class TaskService:
                 if old_val == new_val:
                     continue
                 if field == "status":
-                    self.activities.record(
-                        task_id=task.id,
-                        organization_id=org_id,
-                        actor_id=current_user.id,
+                    self._record(
+                        task,
+                        current_user,
                         action=TaskActivityAction.STATUS_CHANGED,
                         field_name="status",
                         old_value=_stringify_value(old_val),
@@ -273,10 +305,9 @@ class TaskService:
                         if new_val is None
                         else TaskActivityAction.ASSIGNED
                     )
-                    self.activities.record(
-                        task_id=task.id,
-                        organization_id=org_id,
-                        actor_id=current_user.id,
+                    self._record(
+                        task,
+                        current_user,
                         action=action,
                         field_name="assignee",
                         old_value=previous_assignee_name,
@@ -284,10 +315,9 @@ class TaskService:
                     )
                     self.notifications.task_assigned(task, actor=current_user)
                 else:
-                    self.activities.record(
-                        task_id=task.id,
-                        organization_id=org_id,
-                        actor_id=current_user.id,
+                    self._record(
+                        task,
+                        current_user,
                         action=TaskActivityAction.UPDATED,
                         field_name=field,
                         old_value=_stringify_value(old_val),
@@ -358,10 +388,9 @@ class TaskService:
                 ),
             },
         )
-        self.activities.record(
-            task_id=task.id,
-            organization_id=task.organization_id,
-            actor_id=current_user.id,
+        self._record(
+            task,
+            current_user,
             action=TaskActivityAction.STATUS_CHANGED,
             field_name="status",
             old_value=old_status.value,
@@ -382,11 +411,17 @@ class TaskService:
             actor=actor,
         )
 
-    def delete_task(self, task_id: int, *, organization_id: int) -> None:
-        task = self._get_editable_or_404(task_id, organization_id)
+    def delete_task(self, task_id: int, *, current_user: User) -> None:
+        task = self._get_editable_or_404(task_id, current_user.organization_id)
         storage_keys = self.attachments.list_storage_keys(
             project_id=task.project_id, task_id=task.id
         )
         with transaction(self.db):
+            self.audit.record(
+                current_user,
+                AuditCategory.TASK,
+                f'deleted the task "{task.title}"',
+                project_id=task.project_id,
+            )
             self.tasks.delete(task)
         delete_files(storage_keys)

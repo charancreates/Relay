@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.file_storage import delete_files
 from app.db.uow import transaction
-from app.models.enums import NotificationType, ProjectStatus, TaskStatus
+from app.models.enums import AuditCategory, NotificationType, ProjectStatus, TaskStatus
 from app.models.project import Project
 from app.models.user import User
 from app.repositories.attachment_repository import AttachmentRepository
@@ -15,6 +15,7 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.schemas.user import UserSummary
+from app.services.audit_log_service import AuditLogService
 from app.services.notification_service import NotificationService
 
 
@@ -34,6 +35,7 @@ class ProjectService:
         self.members = ProjectMemberRepository(db)
         self.users = UserRepository(db)
         self.notifications = NotificationService(db)
+        self.audit = AuditLogService(db)
 
     def _validate_owner(
         self,
@@ -70,6 +72,9 @@ class ProjectService:
             created_at=project.created_at,
             updated_at=project.updated_at,
         )
+
+    def _log(self, actor: User, message: str, project_id: int | None) -> None:
+        self.audit.record(actor, AuditCategory.PROJECT, message, project_id=project_id)
 
     def _get_or_404(self, project_id: int, organization_id: int) -> Project:
         project = self.projects.get_by_id(project_id, organization_id)
@@ -122,6 +127,7 @@ class ProjectService:
                 user_id=owner_id,
                 organization_id=current_user.organization_id,
             )
+            self._log(current_user, f'created the project "{project.name}"', project.id)
 
         reloaded = self._get_or_404(project.id, current_user.organization_id)
         return self.to_response(reloaded, _zero_metrics())
@@ -131,8 +137,9 @@ class ProjectService:
         project_id: int,
         payload: ProjectUpdate,
         *,
-        organization_id: int,
+        current_user: User,
     ) -> ProjectResponse:
+        organization_id = current_user.organization_id
         project = self._get_or_404(project_id, organization_id)
         if project.status == ProjectStatus.ARCHIVED:
             raise ConflictError("Archived projects are read-only. Restore the project first")
@@ -145,6 +152,11 @@ class ProjectService:
                 existing_owner_id=project.owner_id,
             )
 
+        changed_fields = [
+            field.removesuffix("_id")
+            for field, value in changes.items()
+            if value != getattr(project, field)
+        ]
         if changes:
             with transaction(self.db):
                 self.projects.update(project, changes)
@@ -153,6 +165,12 @@ class ProjectService:
                         project_id=project.id,
                         user_id=changes["owner_id"],
                         organization_id=organization_id,
+                    )
+                if changed_fields:
+                    self._log(
+                        current_user,
+                        f'changed the {", ".join(changed_fields)} of the project "{project.name}"',
+                        project.id,
                     )
 
         reloaded = self._get_or_404(project_id, organization_id)
@@ -181,9 +199,11 @@ class ProjectService:
                 message=f'{current_user.full_name} archived the project "{project.name}"',
                 project_id=project.id,
             )
+            self._log(current_user, f'archived the project "{project.name}"', project.id)
         return self.get_project_detail(project_id, organization_id=org_id)
 
-    def restore_project(self, project_id: int, *, organization_id: int) -> ProjectResponse:
+    def restore_project(self, project_id: int, *, current_user: User) -> ProjectResponse:
+        organization_id = current_user.organization_id
         project = self._get_or_404(project_id, organization_id)
         if project.status != ProjectStatus.ARCHIVED:
             raise ConflictError("Project is not archived")
@@ -192,11 +212,13 @@ class ProjectService:
                 project,
                 {"status": ProjectStatus.ACTIVE, "archived_at": None, "archived_by_id": None},
             )
+            self._log(current_user, f'restored the project "{project.name}"', project.id)
         return self.get_project_detail(project_id, organization_id=organization_id)
 
-    def delete_project(self, project_id: int, *, organization_id: int) -> None:
-        project = self._get_or_404(project_id, organization_id)
+    def delete_project(self, project_id: int, *, current_user: User) -> None:
+        project = self._get_or_404(project_id, current_user.organization_id)
         storage_keys = self.attachments.list_storage_keys(project_id=project.id)
         with transaction(self.db):
+            self._log(current_user, f'deleted the project "{project.name}"', None)
             self.projects.delete(project)
         delete_files(storage_keys)
