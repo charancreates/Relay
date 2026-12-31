@@ -5,7 +5,12 @@ from app.api.deps import get_current_user, require_admin, require_manager_or_adm
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
-from app.schemas.user import TeamMemberCreate, TeamMemberResponse, TeamMemberUpdate
+from app.schemas.user import (
+    PasswordReset,
+    TeamMemberCreate,
+    TeamMemberResponse,
+    TeamMemberUpdate,
+)
 from app.services.team_service import TeamService
 
 router = APIRouter()
@@ -44,6 +49,17 @@ def update_team_member(
     current_user: User = Depends(require_admin),
 ) -> User:
     return TeamService(db).update_member(member_id, payload, current_user=current_user)
+
+
+@router.post("/{member_id}/password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_member_password(
+    member_id: int,
+    payload: PasswordReset,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+) -> Response:
+    TeamService(db).reset_password(member_id, payload.password, current_user=current_user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/{member_id}", status_code=status.HTTP_204_NO_CONTENT)

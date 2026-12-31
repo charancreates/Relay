@@ -33,7 +33,7 @@ def get_current_user(
         raise UnauthorizedError("Could not validate credentials")
 
     user = UserRepository(db).get_by_id(user_id)
-    if user is None:
+    if user is None or payload.get("ver", 0) != user.token_version:
         raise UnauthorizedError("Could not validate credentials")
     if not user.is_active:
         raise ForbiddenError("User account is inactive")

@@ -47,6 +47,8 @@ class User(TimestampMixin, Base):
         server_default=UserRole.EMPLOYEE.value,
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+    # Raised when the password is reset, which signs out every older token.
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     organization_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("organizations.id", ondelete="CASCADE"),
