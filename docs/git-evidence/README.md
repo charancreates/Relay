@@ -1,5 +1,7 @@
 # Git evidence
 
+These commits are from the original history, which is kept under the tag `archive/full-history`. See it with `git log --graph --oneline archive/full-history`.
+
 ## 1. Create and switch branches
 
 Every feature was built on its own branch, started from `develop`.
