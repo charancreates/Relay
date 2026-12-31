@@ -13,19 +13,21 @@ The flow is drawn in [docs/git-workflow.excalidraw](docs/git-workflow.excalidraw
 
 1. `git switch develop`, then `git pull`
 2. `git switch -c feature/short-name`
-3. Commit in small steps, using `type(scope): summary`, for example `feat(tasks): add labels`.
+3. Commit as you like while working. Code, tests and docs for a change belong in the same branch.
 4. Push and open a pull request into `develop`.
-5. Merge when CI passes and someone has reviewed it.
+5. When CI passes and someone has reviewed it, choose **Squash and merge**. The whole branch becomes one commit on `develop`, titled `type(scope): summary`, for example `feat(tasks): add labels`.
 
 ## Releasing
 
-Open a pull request from `develop` into `main`, and merge it when CI passes.
+Open a pull request from `develop` into `main`, and choose **Create a merge commit** when CI passes. Squashing here would make the two branches conflict at the next release.
 
 ## Urgent fixes
 
 Branch from `main` and open the pull request into `main`. Then bring `main` back into `develop` with a second pull request.
 
-## Old branches
+## Old branches and history
+
+On 31 December 2026 the history was shortened to one commit per feature. The original commits, including the merge conflict, revert and cherry-pick in [docs/git-evidence](docs/git-evidence/README.md), are kept under the tag `archive/full-history`.
 
 Branches merged before 31 December 2026 are kept as tags under `archive/`.
 
