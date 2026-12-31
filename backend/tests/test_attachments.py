@@ -151,3 +151,40 @@ def test_other_organizations_cannot_reach_files(client, alice_headers, project_i
     assert client.get(f"{URL}?project_id={project_id}", headers=headers).status_code == 404
     assert _upload(client, headers, project_id=project_id).status_code == 404
     assert client.get(f"{URL}/{file_id}/file").status_code == 401
+
+
+def _file_messages(client, headers) -> list[str]:
+    items = client.get("/api/v1/notifications", headers=headers).json()["items"]
+    return [item["message"] for item in items if item["type"] == "file_uploaded"]
+
+
+def test_project_file_notifies_members_but_not_the_uploader(
+    client, manager_headers, alice_headers, bob_headers, users, project_id
+):
+    _upload(client, alice_headers, project_id=project_id)
+    assert _file_messages(client, manager_headers) == [
+        f'{users["alice"].full_name} uploaded "screen.png" to Files'
+    ]
+    assert _file_messages(client, alice_headers) == []
+    assert _file_messages(client, bob_headers) == []
+
+
+def test_task_file_notifies_assignee_creator_and_owner(
+    client, admin_headers, manager_headers, alice_headers, bob_headers, users, project_id
+):
+    # The admin creates the task, Bob is assigned and the manager owns the project.
+    body = {"title": "Review", "project_id": project_id, "assignee_id": users["bob"].id}
+    task_id = client.post("/api/v1/tasks", headers=admin_headers, json=body).json()["id"]
+    _upload(client, bob_headers, task_id=task_id)
+
+    expected = [f'{users["bob"].full_name} uploaded "screen.png" to the task "Review"']
+    assert _file_messages(client, admin_headers) == expected
+    assert _file_messages(client, manager_headers) == expected
+    assert _file_messages(client, bob_headers) == []
+    # A member who has nothing to do with the task is left alone.
+    assert _file_messages(client, alice_headers) == []
+
+
+def test_refused_file_notifies_nobody(client, manager_headers, alice_headers, project_id):
+    assert _upload(client, alice_headers, b"", project_id=project_id).status_code == 422
+    assert _file_messages(client, manager_headers) == []

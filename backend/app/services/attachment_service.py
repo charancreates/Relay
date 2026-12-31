@@ -13,7 +13,9 @@ from app.models.user import User
 from app.repositories.attachment_repository import AttachmentRepository
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
+from app.repositories.task_activity_repository import TaskActivityRepository
 from app.repositories.task_repository import TaskRepository
+from app.services.notification_service import NotificationService
 
 MAX_FILE_MB = 10
 MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024
@@ -57,6 +59,8 @@ class AttachmentService:
         self.projects = ProjectRepository(db)
         self.members = ProjectMemberRepository(db)
         self.tasks = TaskRepository(db)
+        self.activities = TaskActivityRepository(db)
+        self.notifications = NotificationService(db)
 
     def _get_project(
         self, project_id: int | None, task_id: int | None, organization_id: int
@@ -132,10 +136,32 @@ class AttachmentService:
         try:
             with transaction(self.db):
                 self.attachments.add(attachment)
+                self._notify_upload(attachment, project, current_user)
         except Exception:
             delete_files([storage_key])
             raise
         return attachment
+
+    def _notify_upload(self, attachment: Attachment, project: Project, actor: User) -> None:
+        """Tell the people on the task, or every member for a file on the project itself."""
+        task = None
+        if attachment.task_id is None:
+            members = self.members.list_for_project(project.id, project.organization_id)
+            recipient_ids = [member.user_id for member in members]
+        else:
+            task = self.tasks.get_by_id(attachment.task_id, project.organization_id)
+            recipient_ids = [
+                task.assignee_id if task is not None else None,
+                self.activities.get_creator_id(attachment.task_id),
+                project.owner_id,
+            ]
+        self.notifications.file_uploaded(
+            attachment.file_name,
+            recipient_ids=recipient_ids,
+            actor=actor,
+            project=project,
+            task=task,
+        )
 
     def get_file(self, attachment_id: int, *, organization_id: int) -> tuple[Attachment, bytes]:
         attachment = self._get_or_404(attachment_id, organization_id)

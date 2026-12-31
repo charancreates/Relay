@@ -1,12 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { NotificationToastContent } from '../components/NotificationToastContent'
+import { NotificationContent } from '../components/NotificationContent'
 import { apiRequest, LIVE_REFRESH_MS } from '../lib/api'
 import { useToast } from '../lib/toast'
-import type { AppNotification, PaginatedResponse } from '../types/api'
+import type { AppNotification, NotificationType, PaginatedResponse } from '../types/api'
 
 const MAX_POPUPS = 3
+// More than can pop up, so other new notifications do not push a mention out of the list.
+const LATEST_COUNT = 20
+// Only what is said to this person directly pops up. The rest waits in the list.
+const POPUP_TYPES: NotificationType[] = ['mentioned', 'comment_reply']
 // What a notification can be about. Open forms are not refreshed, to keep unsaved text.
 const CHANGED_DATA = [
   'notifications',
@@ -17,6 +21,7 @@ const CHANGED_DATA = [
   'issue-comments',
   'issue',
   'issues',
+  'attachments',
 ]
 
 /** The newest unread notifications and the unread total, checked again and again. */
@@ -25,7 +30,7 @@ function useLatestUnread() {
     queryKey: ['notifications', 'latest'],
     queryFn: () =>
       apiRequest<PaginatedResponse<AppNotification>>(
-        `/notifications?unread_only=true&limit=${MAX_POPUPS + 1}`,
+        `/notifications?unread_only=true&limit=${LATEST_COUNT}`,
       ),
     refetchInterval: LIVE_REFRESH_MS,
     // Checking stops in a background tab, so check at once when the user comes back.
@@ -56,7 +61,7 @@ export function useOpenNotification() {
   )
 }
 
-/** Show a popup for each notification that arrives while the app is open. Use this once. */
+/** Refresh the page's data when notifications arrive, and pop up mentions and replies. Use this once. */
 export function useNotificationPopups() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -78,16 +83,18 @@ export function useNotificationPopups() {
       predicate: ({ queryKey }) =>
         CHANGED_DATA.includes(String(queryKey[0])) && queryKey[1] !== 'latest',
     })
-    const arrived = data.items.filter((item) => item.id > seenId)
+    const arrived = data.items.filter(
+      (item) => item.id > seenId && POPUP_TYPES.includes(item.type),
+    )
     if (arrived.length > MAX_POPUPS) {
-      showToast('You have several new notifications', 'info', {
+      showToast('You have several new mentions and replies', 'info', {
         onClick: () => navigate('/notifications'),
       })
       return
     }
     for (const item of arrived.reverse()) {
       showToast(item.message, 'info', {
-        content: <NotificationToastContent notification={item} />,
+        content: <NotificationContent notification={item} />,
         onClick: () => openNotification(item),
       })
     }

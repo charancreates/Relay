@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   AtSign,
   CircleAlert,
+  Paperclip,
   Reply,
   UserPlus,
   type LucideIcon,
@@ -18,9 +19,16 @@ const TYPE_STYLES: Record<NotificationType, { Icon: LucideIcon; color: string }>
   issue_raised: { Icon: CircleAlert, color: 'bg-rose-700' },
   issue_assigned: { Icon: CircleAlert, color: 'bg-rose-700' },
   project_archived: { Icon: Archive, color: 'bg-stone-700' },
+  file_uploaded: { Icon: Paperclip, color: 'bg-sky-700' },
 }
 
-export function NotificationToastContent({ notification }: { notification: AppNotification }) {
+interface NotificationContentProps {
+  notification: AppNotification
+  /** A small row that cuts long text short, for the dashboard. */
+  compact?: boolean
+}
+
+export function NotificationContent({ notification, compact = false }: NotificationContentProps) {
   const { Icon, color } = TYPE_STYLES[notification.type]
   const actorName = notification.actor?.full_name ?? ''
   // Messages start with the person's name, which is shown in bold on its own.
@@ -28,6 +36,32 @@ export function NotificationToastContent({ notification }: { notification: AppNo
   const action = startsWithName
     ? notification.message.slice(actorName.length)
     : notification.message
+
+  if (compact) {
+    return (
+      <span className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ${color}`}
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span
+            title={notification.message}
+            className="line-clamp-2 text-[13px] leading-snug break-words text-stone-600"
+          >
+            {startsWithName && <span className="font-semibold text-stone-900">{actorName}</span>}
+            {action}
+          </span>
+          <span className="mt-0.5 flex min-w-0 gap-1.5 text-xs text-stone-500">
+            <span className="shrink-0">{formatRelativeTime(notification.created_at)}</span>
+            {notification.excerpt && <span className="truncate">· {notification.excerpt}</span>}
+          </span>
+        </span>
+      </span>
+    )
+  }
 
   return (
     <span className="flex items-start gap-3">

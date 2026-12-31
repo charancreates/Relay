@@ -6,6 +6,7 @@ from app.core.exceptions import NotFoundError
 from app.db.uow import transaction
 from app.models.enums import NotificationType, TaskStatus
 from app.models.notification import Notification
+from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
 from app.repositories.notification_repository import NotificationRepository
@@ -104,6 +105,25 @@ class NotificationService:
             ),
             project_id=task.project_id,
             task_id=task.id,
+        )
+
+    def file_uploaded(
+        self,
+        file_name: str,
+        *,
+        recipient_ids: Iterable[int | None],
+        actor: User,
+        project: Project,
+        task: Task | None,
+    ) -> None:
+        subject = f'the task "{task.title}"' if task is not None else project.name
+        self.notify(
+            recipient_ids,
+            actor=actor,
+            type=NotificationType.FILE_UPLOADED,
+            message=f'{actor.full_name} uploaded "{file_name}" to {subject}',
+            project_id=project.id,
+            task_id=task.id if task is not None else None,
         )
 
     def comment_added(
