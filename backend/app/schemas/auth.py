@@ -29,6 +29,8 @@ class UserRegisterRequest(BaseModel):
 class UserLoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=128)
+    # Only needed when the same email and password work in several organizations.
+    organization_id: int | None = None
 
     @field_validator("email", mode="before")
     @classmethod

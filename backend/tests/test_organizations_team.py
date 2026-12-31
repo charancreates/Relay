@@ -107,7 +107,19 @@ def test_database_enforces_tenant_composite_fk_and_case_insensitive_email(db_ses
         with pytest.raises(IntegrityError):
             db_session.flush()
 
-    # Case-insensitive email uniqueness must be rejected by PostgreSQL index.
+    # The same email in another organization is fine.
+    db_session.add(
+        User(
+            full_name="Alice Elsewhere",
+            email=users["alice"].email,
+            hashed_password="fake",
+            role=UserRole.EMPLOYEE,
+            organization_id=other_org.id,
+        )
+    )
+    db_session.flush()
+
+    # A case-insensitive duplicate inside one organization is rejected by PostgreSQL.
     with db_session.begin_nested():
         db_session.add(
             User(

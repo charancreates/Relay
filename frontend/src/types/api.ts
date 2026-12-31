@@ -73,6 +73,8 @@ export interface TokenResponse {
 export interface LoginPayload {
   email: string
   password: string
+  /** Only needed when the same email and password work in several organizations. */
+  organization_id?: number
 }
 
 export interface RegisterPayload {

@@ -8,14 +8,23 @@ export class ApiError extends Error {
   detail: string
   code?: string
   requestId?: string
+  /** The raw response body, for errors that carry more than a message. */
+  data?: unknown
 
-  constructor(status: number, detail: string, code?: string, requestId?: string) {
+  constructor(
+    status: number,
+    detail: string,
+    code?: string,
+    requestId?: string,
+    data?: unknown,
+  ) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
     this.code = code
     this.requestId = requestId
+    this.data = data
   }
 }
 
@@ -125,6 +134,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       info.message,
       info.code,
       info.requestId ?? response.headers.get('X-Request-ID') ?? undefined,
+      data,
     )
   }
 

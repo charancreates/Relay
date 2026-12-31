@@ -14,7 +14,13 @@ from app.core.security import (
 from app.db.uow import transaction
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
-from app.schemas.auth import TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
+from app.schemas.auth import (
+    OrganizationResponse,
+    TokenResponse,
+    UserLoginRequest,
+    UserRegisterRequest,
+    UserResponse,
+)
 
 
 def _slugify(value: str) -> str:
@@ -36,9 +42,6 @@ class AuthService:
 
     def register(self, payload: UserRegisterRequest) -> User:
         normalized_email = payload.email.strip().lower()
-        if self.users.get_by_email(normalized_email) is not None:
-            raise ConflictError("An account with this email already exists")
-
         hashed = hash_password(payload.password)
         for attempt in range(3):
             slug = self._generate_unique_slug(payload.organization_name)
@@ -53,25 +56,40 @@ class AuthService:
                     )
                 return self._reload_user(user.id)
             except IntegrityError as exc:
-                # Re-check email first so duplicate email races return a clear 409.
-                if self.users.get_by_email(normalized_email) is not None:
-                    raise ConflictError("An account with this email already exists") from exc
+                # The organization is new, so only its slug can clash. Try another one.
                 if attempt == 2:
                     raise ConflictError("Could not register workspace due to a conflict") from exc
 
         raise ConflictError("Could not register workspace due to a conflict")
 
     def authenticate(self, payload: UserLoginRequest) -> User:
-        normalized_email = payload.email.strip().lower()
-        user = self.users.get_by_email(normalized_email)
-        if user is None:
+        accounts = self.users.list_by_email(payload.email, payload.organization_id)
+        if not accounts:
             verify_dummy_password(payload.password)
             raise UnauthorizedError("Invalid email or password")
-        if not verify_password(payload.password, user.hashed_password):
+
+        matches = [
+            user for user in accounts if verify_password(payload.password, user.hashed_password)
+        ]
+        if not matches:
             raise UnauthorizedError("Invalid email or password")
-        if not user.is_active:
+
+        active = [user for user in matches if user.is_active]
+        if not active:
             raise ForbiddenError("User account is inactive")
-        return user
+        if len(active) > 1:
+            # Only organizations this password opens are listed, so nothing leaks.
+            raise ConflictError(
+                "Choose which organization to sign in to",
+                error_code="organization_required",
+                details={
+                    "organizations": [
+                        OrganizationResponse.model_validate(user.organization).model_dump()
+                        for user in active
+                    ]
+                },
+            )
+        return active[0]
 
     def _reload_user(self, user_id: int) -> User:
         user = self.users.get_by_id(user_id)
