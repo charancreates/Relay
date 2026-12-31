@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Pencil, Trash2, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react'
+import { KeyRound, Pencil, Trash2, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react'
 import { RoleBadge } from '../components/Badges'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { Modal } from '../components/Modal'
 import {
   useCreateTeamMember,
   useDeleteTeamMember,
+  useResetPassword,
   useUpdateTeamMember,
   useUsers,
 } from '../hooks/useUsers'
@@ -25,12 +26,17 @@ export function TeamPage() {
   const createMember = useCreateTeamMember()
   const updateMember = useUpdateTeamMember()
   const deleteMember = useDeleteTeamMember()
+  const resetPassword = useResetPassword()
 
   const [addOpen, setAddOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<TeamMember | null>(null)
   const [editName, setEditName] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<TeamMember | null>(null)
+
+  const [resetTarget, setResetTarget] = useState<TeamMember | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [resetError, setResetError] = useState<string | null>(null)
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -54,6 +60,25 @@ export function TeamPage() {
     setEditTarget(member)
     setEditName(member.full_name)
     setEditError(null)
+  }
+
+  const openResetModal = (member: TeamMember) => {
+    setResetTarget(member)
+    setNewPassword('')
+    setResetError(null)
+  }
+
+  const handleResetPassword = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!resetTarget) return
+    setResetError(null)
+    try {
+      await resetPassword.mutateAsync({ memberId: resetTarget.id, password: newPassword })
+      showToast(`Password reset for ${resetTarget.full_name}`)
+      setResetTarget(null)
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Failed to reset password.')
+    }
   }
 
   const handleAddMember = async (e: FormEvent) => {
@@ -271,6 +296,16 @@ export function TeamPage() {
                         <button
                           type="button"
                           disabled={isBusy}
+                          onClick={() => openResetModal(member)}
+                          className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-orange-700 disabled:opacity-50"
+                          title="Reset password"
+                          aria-label={`Reset password for ${member.full_name}`}
+                        >
+                          <KeyRound className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
                           onClick={() => handleToggleActive(member)}
                           className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-amber-600 disabled:opacity-50"
                           title={member.is_active ? 'Deactivate member' : 'Reactivate member'}
@@ -445,6 +480,55 @@ export function TeamPage() {
               className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 disabled:opacity-60"
             >
               {updateMember.isPending ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reset Password Modal */}
+      <Modal
+        open={Boolean(resetTarget)}
+        onClose={() => setResetTarget(null)}
+        title="Reset Password"
+        description={`${resetTarget?.full_name ?? 'This person'} is signed out and signs in with the new password.`}
+      >
+        <form onSubmit={handleResetPassword} className="space-y-4">
+          {resetError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {resetError}
+            </div>
+          )}
+          <div>
+            <label htmlFor="reset-password" className="block text-sm font-medium text-stone-700">
+              New temporary password
+            </label>
+            <input
+              id="reset-password"
+              type="password"
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Min 8 characters"
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setResetTarget(null)}
+              className="rounded-xl border border-stone-200 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={resetPassword.isPending}
+              className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-stone-800 disabled:opacity-60"
+            >
+              {resetPassword.isPending ? 'Resetting...' : 'Reset Password'}
             </button>
           </div>
         </form>
