@@ -36,6 +36,10 @@ class TeamMemberCreate(BaseModel):
         return value.strip().lower() if isinstance(value, str) else value
 
 
+class PasswordReset(BaseModel):
+    password: str = Field(..., min_length=8, max_length=128)
+
+
 class TeamMemberUpdate(BaseModel):
     full_name: PersonNameStr | None = None
     role: UserRole | None = None

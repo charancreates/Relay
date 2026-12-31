@@ -89,6 +89,24 @@ class TeamService:
             raise NotFoundError("Team member not found")
         return reloaded
 
+    def reset_password(self, member_id: int, password: str, *, current_user: User) -> None:
+        """Set a new password for someone else and sign them out everywhere."""
+        if member_id == current_user.id:
+            raise BadRequestError("You cannot reset your own password here")
+
+        member = self.users.get_by_id_in_org(member_id, current_user.organization_id)
+        if member is None:
+            raise NotFoundError("Team member not found")
+
+        with transaction(self.db):
+            self.users.update(
+                member,
+                {
+                    "hashed_password": hash_password(password),
+                    "token_version": member.token_version + 1,
+                },
+            )
+
     def remove_member(self, member_id: int, *, current_user: User) -> None:
         if member_id == current_user.id:
             raise BadRequestError("You cannot remove your own account")

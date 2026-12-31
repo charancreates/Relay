@@ -30,12 +30,14 @@ def create_access_token(
     subject: str | int,
     role: str,
     expires_delta: timedelta | None = None,
+    token_version: int = 0,
 ) -> str:
     now = datetime.now(timezone.utc)
     expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
     payload: dict[str, Any] = {
         "sub": str(subject),
         "role": role,
+        "ver": token_version,
         "jti": uuid4().hex,
         "iat": now,
         "exp": expire,

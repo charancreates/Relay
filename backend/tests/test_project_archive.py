@@ -122,3 +122,17 @@ def test_dashboard_and_workload_leave_out_archived_projects(
     workload = client.get("/api/v1/dashboard/workload", headers=manager_headers).json()
     assert workload["projects"] == []
     assert all(member["active_tasks"] == 0 for member in workload["members"])
+
+
+def test_archiving_notifies_everyone_except_the_person_who_did_it(
+    client, admin_headers, manager_headers, alice_headers, bob_headers, users, project_id
+):
+    _archive(client, manager_headers, project_id)
+
+    # Alice and Bob are not members of the project, and hear about it too.
+    for headers in (admin_headers, alice_headers, bob_headers):
+        [item] = client.get("/api/v1/notifications", headers=headers).json()["items"]
+        assert item["type"] == "project_archived"
+        assert item["message"] == f'{users["manager"].full_name} archived the project "Old Work"'
+        assert item["project_id"] == project_id
+    assert client.get("/api/v1/notifications", headers=manager_headers).json()["items"] == []

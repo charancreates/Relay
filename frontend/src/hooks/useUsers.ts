@@ -52,6 +52,13 @@ export function useUpdateTeamMember() {
   })
 }
 
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: ({ memberId, password }: { memberId: number; password: string }) =>
+      apiRequest<void>(`/users/${memberId}/password`, { method: 'POST', body: { password } }),
+  })
+}
+
 export function useDeleteTeamMember() {
   const queryClient = useQueryClient()
   return useMutation({
