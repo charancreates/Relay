@@ -8,7 +8,7 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 
 ## Features
 
-- **Organizations & Team Management:** Isolated multi-tenant workspaces, self-serve workspace registration (first user becomes Admin), role promotion/demotion, name editing, account deactivation/reactivation, and removal.
+- **Organizations & Team Management:** Isolated multi-tenant workspaces, self-serve workspace registration (first user becomes Admin), role promotion/demotion, name editing, password reset by an Admin (which signs the person out), account deactivation/reactivation, and removal.
 - **Projects:** Create, list (paginated with live status progress bars), filter by status, view details, update, and cascade-delete. Gracefully handles 0-task projects.
 - **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`To Do`, `In Progress`, `Review`, `Completed`), drag-and-drop Kanban board with saved card positions (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
@@ -359,6 +359,7 @@ erDiagram
 | `GET` | `/users` | Any | Paginated org members (`?active_only=true&limit=&offset=`) |
 | `POST` | `/users` | Manager / Admin | Add team member (Managers: Employees only) |
 | `PATCH` | `/users/{id}` | Admin | Update name, role, or `is_active` |
+| `POST` | `/users/{id}/password` | Admin | Set a new password for someone else and sign them out |
 | `DELETE` | `/users/{id}` | Admin | Remove member (tasks become unassigned) |
 | `GET` | `/projects` | Any | Paginated projects with `status_counts` (`?status=&include_archived=&limit=&offset=`). Archived projects are left out by default; `?status=archived` lists only them |
 | `POST` | `/projects` | Manager / Admin | Create project |
