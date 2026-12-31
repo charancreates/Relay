@@ -80,7 +80,9 @@ class AuthService:
         return user
 
     def build_token_response(self, user: User) -> TokenResponse:
-        token = create_access_token(subject=user.id, role=user.role.value)
+        token = create_access_token(
+            subject=user.id, role=user.role.value, token_version=user.token_version
+        )
         return TokenResponse(
             access_token=token,
             user=UserResponse.model_validate(user),

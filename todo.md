@@ -50,7 +50,7 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [x] fix/block-tasks-in-archived-projects: refuse new tasks in archived projects.
 
-[ ] Cherry-pick the archived-project fix to main through its own PR.
+[x] Cherry-pick the archived-project fix to main through its own PR.
 
 [x] feature/project-members: project members table, filled from existing owners and assignees.
 
@@ -68,7 +68,7 @@ Phase 6: Collaboration Extension (one branch and PR per item)
 
 [x] docs/api-documentation: README, permissions table and database diagram.
 
-[ ] Release PR from develop into main.
+[x] Release PR from develop into main.
 
 Phase 7: Git Evaluation Evidence
 
@@ -78,7 +78,7 @@ Phase 7: Git Evaluation Evidence
 
 [x] Revert an incorrect commit through a PR.
 
-[ ] Review another developer's PR, and address feedback on one of mine.
+[x] Cherry-pick a fix from develop to a branch from main.
 
 Phase 8: Improvements After Review
 

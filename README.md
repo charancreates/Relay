@@ -8,14 +8,14 @@ It organizes teams inside isolated workspaces (organizations) with role-based ac
 
 ## Features
 
-- **Organizations & Team Management:** Isolated multi-tenant workspaces, self-serve workspace registration (first user becomes Admin), role promotion/demotion, name editing, account deactivation/reactivation, and removal.
+- **Organizations & Team Management:** Isolated multi-tenant workspaces, self-serve workspace registration (first user becomes Admin), role promotion/demotion, name editing, password reset by an Admin (which signs the person out), account deactivation/reactivation, and removal.
 - **Projects:** Create, list (paginated with live status progress bars), filter by status, view details, update, and cascade-delete. Gracefully handles 0-task projects.
 - **Tasks:** Create under a project, assign to active teammates (or leave unassigned), edit details, update status (`To Do`, `In Progress`, `Review`, `Completed`), drag-and-drop Kanban board with saved card positions (`@dnd-kit/core` with pointer, touch, and keyboard sensors), overdue & due-soon indicators, and a slide-over **Task Detail Drawer** with an **Activity / Audit Log**.
 - **Search, Filter, Sort & Export:** Escaped case-insensitive keyword search (title + description, debounced in UI), filters by status, priority, and assignee (including unassigned), deterministic sorting by creation date, priority (semantic order), or due date (`NULL`s last), URL query-param state persistence, and CSV export (with formula-injection neutralization).
 - **Task Comments:** Anyone in the organization can comment on a task and mention people with `@Full Name`. Comments on tasks and issues can be answered in a thread, and an open thread shows new comments within about 5 seconds. A deleted comment leaves a placeholder while it has replies.
 - **Issues:** Project members can raise issues with a severity, an assignee and an optional related task, and move them through `Open`, `In Progress`, `Resolved` and `Closed`. Finished issues can be reopened. Each issue has comments with mentions and a history of every change.
 - **Files:** Project members can upload PDFs and images (PNG, JPEG, GIF, WebP, up to 10 MB) to a project or a task. Everyone in the organization can view and download files. Images open on the page and PDFs in a new tab. The server checks the real content of each file and stores it under a random name, in a private Supabase Storage bucket or on the server's own disk.
-- **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a popup for each new one that opens the task or issue, full history, and mark one or all as read. Replies and mentions show the start of the comment. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people and people whose comment gets a reply are told too, project members hear about new issues, and assignees about issues given to them. Nobody is notified about their own actions, and users can only read their own notifications.
+- **Notifications:** Unread count in the sidebar (refreshed about every 5 seconds), a popup for each new one that opens the task or issue, full history, and mark one or all as read. Replies and mentions show the start of the comment. People are told when a task is assigned to them, and when a task they are assigned to, created or own the project of changes status. Mentioned people and people whose comment gets a reply are told too, project members hear about new issues, everyone in the organization hears when a project is archived, and assignees about issues given to them. Nobody is notified about their own actions, and users can only read their own notifications.
 - **Dashboard Analytics:** Single-endpoint summary with total projects, total tasks, unassigned count, overdue count, status distribution bar, per-employee task breakdown, and recent projects with progress bars.
 
 ---
@@ -295,7 +295,7 @@ erDiagram
         int project_id FK "CASCADE"
         int task_id FK "SET NULL"
         int issue_id FK "SET NULL"
-        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned|comment_reply"
+        enum type "task_assigned|task_status_changed|mentioned|issue_raised|issue_assigned|comment_reply|project_archived"
         text message
         string excerpt "start of the comment"
         timestamptz read_at "empty while unread"
@@ -359,6 +359,7 @@ erDiagram
 | `GET` | `/users` | Any | Paginated org members (`?active_only=true&limit=&offset=`) |
 | `POST` | `/users` | Manager / Admin | Add team member (Managers: Employees only) |
 | `PATCH` | `/users/{id}` | Admin | Update name, role, or `is_active` |
+| `POST` | `/users/{id}/password` | Admin | Set a new password for someone else and sign them out |
 | `DELETE` | `/users/{id}` | Admin | Remove member (tasks become unassigned) |
 | `GET` | `/projects` | Any | Paginated projects with `status_counts` (`?status=&include_archived=&limit=&offset=`). Archived projects are left out by default; `?status=archived` lists only them |
 | `POST` | `/projects` | Manager / Admin | Create project |

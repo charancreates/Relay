@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.file_storage import delete_files
 from app.db.uow import transaction
-from app.models.enums import ProjectStatus, TaskStatus
+from app.models.enums import NotificationType, ProjectStatus, TaskStatus
 from app.models.project import Project
 from app.models.user import User
 from app.repositories.attachment_repository import AttachmentRepository
@@ -15,6 +15,7 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.schemas.user import UserSummary
+from app.services.notification_service import NotificationService
 
 
 def _zero_metrics() -> ProjectMetrics:
@@ -32,6 +33,7 @@ class ProjectService:
         self.attachments = AttachmentRepository(db)
         self.members = ProjectMemberRepository(db)
         self.users = UserRepository(db)
+        self.notifications = NotificationService(db)
 
     def _validate_owner(
         self,
@@ -170,6 +172,14 @@ class ProjectService:
                     "archived_at": datetime.now(UTC),
                     "archived_by_id": current_user.id,
                 },
+            )
+            # Everyone in the organization, not only the project's members.
+            self.notifications.notify(
+                [user.id for user in self.users.list_active(org_id)],
+                actor=current_user,
+                type=NotificationType.PROJECT_ARCHIVED,
+                message=f'{current_user.full_name} archived the project "{project.name}"',
+                project_id=project.id,
             )
         return self.get_project_detail(project_id, organization_id=org_id)
 
